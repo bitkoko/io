@@ -1,0 +1,21 @@
+{
+  "label": "mint-cope",
+  "address": "8HGyAAB1yoM1ttS7pXjHMa3dukTFGQggnFFH3hJZgzQh",
+  "fetchedFrom": "https://api.mainnet-beta.solana.com",
+  "slot": 467721085,
+  "fetchedAt": "2026-11-10T12:30:16.519Z",
+  "summary": {
+    "program": "SPL Token",
+    "supply": "49810574657362",
+    "decimals": 6,
+    "mintAuthority": null,
+    "freezeAuthority": null
+  },
+  "account": {
+    "address": "8HGyAAB1yoM1ttS7pXjHMa3dukTFGQggnFFH3hJZgzQh",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "lamports": 743955637,
+    "executable": false,
+    "data": "AAAAAAC4nu6x/NopmfL1WnStTGU24RZZM/XaIHvpELyMO0mWUsebbU0tAAAGAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  }
+}

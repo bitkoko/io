@@ -1,0 +1,52 @@
+[package]
+name = "bitkoko_fractions"
+version = "0.1.0"
+description = "Bitkoko fraction keeper: a Bin's redemption tokens as n share NFTs through MPL-Hybrid, with an escrow no person controls"
+edition = "2021"
+# The keeper's own code. It also compiles in mpl-core, under the Metaplex NFT Open Source License 1.0: see ../../licenses/.
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "bitkoko_fractions"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build", "bitkoko_bins/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = "=0.32.1"
+anchor-spl = { version = "=0.32.1", default-features = false, features = ["token", "associated_token", "token_2022"] }
+mpl-core = { version = "=0.12.1", default-features = false, features = ["anchor-0-32"] }
+# The Bins accounts it reads (Config, Bin), checked as owned by the Bins program.
+bitkoko_bins = { path = "../bitkoko_bins", features = ["cpi"] }
+
+[dev-dependencies]
+# Runs SBPF v3 builds. It is made on Solana 4 crates and the programs on 2 (Anchor 0.32); tests/common/svm.rs converts
+# between them, with the renamed crates below. Its Agave crates need Rust 1.98.1 (`cargo +1.98.1 test`).
+litesvm = "=0.18.3"
+solana-account-v4 = { package = "solana-account", version = "4.3" }
+solana-clock-v3 = { package = "solana-clock", version = "3.2" }
+solana-transaction-v4 = { package = "solana-transaction", version = "4.1", features = ["serde"] }
+bincode = "1.3"
+solana-keypair = "2.2"
+solana-signer = "2.2"
+solana-transaction = { version = "2.2", features = ["bincode"] }
+solana-hash = "2.2"
+solana-system-interface = { version = "1", features = ["bincode"] }
+solana-compute-budget-interface = { version = "2.2", features = ["borsh"] }
+solana-account = "2.2"
+solana-sha256-hasher = "2.2"
+mpl-token-metadata = "=5.1.1"
+serde_json = "1"
+base64 = "0.21"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

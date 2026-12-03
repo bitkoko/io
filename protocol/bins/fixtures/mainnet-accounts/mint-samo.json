@@ -1,0 +1,21 @@
+{
+  "label": "mint-samo",
+  "address": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+  "fetchedFrom": "https://api.mainnet-beta.solana.com",
+  "slot": 467721085,
+  "fetchedAt": "2026-11-10T12:30:16.519Z",
+  "summary": {
+    "program": "SPL Token",
+    "supply": "5736226707266468521",
+    "decimals": 9,
+    "mintAuthority": null,
+    "freezeAuthority": null
+  },
+  "account": {
+    "address": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "lamports": 71874640800,
+    "executable": false,
+    "data": "AAAAAAz1OiYrX/oNEDUAbKI9nxrg74zwvXBIZZ374DSRzg5Rqfq5Zcwrm08JAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  }
+}

@@ -1,0 +1,21 @@
+# Build output
+target/
+out/
+out-storefront/
+cache/
+dist/
+.anchor/
+test-ledger/
+
+# Dependencies
+node_modules/
+protocol/gateway/eth/lib/
+protocol/gateway/eth/vendor/
+
+# Keys and local configuration: never committed
+*-keypair.json
+.env
+.env.*
+!.env.example
+
+.DS_Store

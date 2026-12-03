@@ -1,0 +1,17 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+bitkoko_gateway = "DWTwJNJjRdnKXsWmjmYAS764GynVJssWq97WrCXkAiAf"
+
+[provider]
+cluster = "localnet"
+# Local chains only for now (M2). Never the mainnet default key.
+wallet = "target/localnet-unused.json"
+
+[scripts]
+test = "cargo test -p bitkoko_gateway -- --nocapture"

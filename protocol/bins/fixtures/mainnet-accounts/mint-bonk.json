@@ -1,0 +1,21 @@
+{
+  "label": "mint-bonk",
+  "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+  "fetchedFrom": "https://api.mainnet-beta.solana.com",
+  "slot": 467721085,
+  "fetchedAt": "2026-11-10T12:30:16.517Z",
+  "summary": {
+    "program": "SPL Token",
+    "supply": "8799430048788049321",
+    "decimals": 5,
+    "mintAuthority": null,
+    "freezeAuthority": null
+  },
+  "account": {
+    "address": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "lamports": 1092263303844,
+    "executable": false,
+    "data": "AAAAAHlZUWfaSAxa4TRFAdIRt3NjQOP73wDs3mO2TciKzC8cqe3oCwLbHXoFAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  }
+}

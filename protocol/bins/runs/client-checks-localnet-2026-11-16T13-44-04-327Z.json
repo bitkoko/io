@@ -1,0 +1,111 @@
+{
+  "cluster": "localnet",
+  "programId": "3xBL89ygGEZoZFRKvP98Ceffss5pwqmQESGGBoQAd3xn",
+  "steps": [
+    {
+      "step": "create client-checks-bin",
+      "signature": "3uGtTLz4EHK36CHoU2hb4RsvhLdcep2v8Euy1nztJcgzp46MAxRH3GAUESj42i6JcNjdFLWvGUevynbNQA3NCW9T"
+    },
+    {
+      "step": "reward mint, reserve, no authority",
+      "signature": "2chWf45yBWoHe7a4Z7TefwCQWF7bEFKwrDYtSHrYKgaoejYiMtD6JdE9tf1FRq6MgqC2qhqhxZv7egsweGRrTmsi"
+    },
+    {
+      "step": "init_config",
+      "signature": "WNruihVgyrqqZJWFbPTqUTTEnuDDkn5y7u7kz7PjcqmJatbV9myvhyvT2QSPfQS2DaH1vD1r9xZSWBzz326BYdB"
+    },
+    {
+      "step": "activate_bin",
+      "signature": "3bgqZg81NZqAd4UzLHbEQd1E6j8qytR4jVw8Hyei7b7GiZb6LDcwYivkVBjrt5gyuQ59MCvJiTvcoa2KdWTgaWJA"
+    },
+    {
+      "step": "fund alice",
+      "signature": "ef6n1t57vrzdftSojahPCciWF4D8oZxh3SmUNpTZs5cE5ecBTdzKckUzT8BYFKKq6qCScFA4MCBS1Xbk6ArMmFP"
+    },
+    {
+      "step": "create client-checks-core-junk",
+      "signature": "5oBsyUbrdVUfBXdoBvTNVthfnupemHxwE1YxwQgSmxrbZ2Wrdw9wPgkB8rHsiqYEvGPgo9WSRSpz2FoxCnkf63zJ"
+    },
+    {
+      "step": "permit client-checks-core-junk",
+      "signature": "2t9LL8c1xdhJL6wqdas7j5NJu7AFVNyx3nHyQM2EUDbkYwHbnsdWu1wjEQXv3MsDB8QTmgL7bxZDxiqp6KkCgfcS"
+    },
+    {
+      "step": "signer: SOL and a Token-2022 balance",
+      "signature": "t6C56VNCAxuaSp3qVQXQzWSUoQd5NyJM742m3far6prgsMpmHfAwU95HRcynqh6FKQV6HgHW5otiThc4N8FQQ1o"
+    },
+    {
+      "step": "create a Core collection",
+      "signature": "47m46wk2as4kKDAB2yzgDXBztbQqCHni7KBAy8dUZK1DQZyKhnBYYQi7iEa1HzKQ8QuX4YaX1ZqLLtv49Z2TifY8"
+    },
+    {
+      "step": "create signer: Core asset in a collection",
+      "signature": "5em2kBRpTEYGsXfvvAtZoYZjmURKnhQEwdWboyGfWXBpwJAD8Vt4AwogC7qrNSbafzaQcAdQhtBu4PN91iWtwzuy"
+    },
+    {
+      "step": "signer: non-transferable balance, empty frozen account",
+      "signature": "2PMGAkXYnbLPXSjYwPPfZzreJ2RHJkiBWbTfQ6dTMdMmVP1Qw1orY7c5GEjSp9AQEnYfk994eEC9ctbf8BXvFfGE"
+    },
+    {
+      "step": "create signer: Core asset frozen for good",
+      "signature": "5E4TKgREQEgrXqmp67WsK5KjMko7dS12izFwWwstpHyfKLcoztJQismKH7wnjGEyT9DcXbgA6kerRotPoavm9vrU"
+    },
+    {
+      "step": "retire client-checks-core-junk, leaving 2 behind",
+      "signature": "4Piudcm1iSqJnD6MDdVA3TSy4eqpa9BNHsaJjdeFDu2a9dG3rfsobyoHp4qoG1GaadLcr8T9avi9q28YPgKvHFKj"
+    },
+    {
+      "step": "permit solpunks-2021",
+      "signature": "58LvtynzsDYSCQeYFfWcWjqRurc3hBYqHuTin3YjhMy6KKHzhQ9Wx5dfiAeSUSFLRuaWa8y1BcyhxhZnWBJBTnZk"
+    },
+    {
+      "step": "retire solpunks-2021",
+      "signature": "4Xk4X1Bb1FuqTsUiVi87NuG3Sz4FjmpiSei9xezZK1NjZUicCBLCF4ZFpm4z6iiXdL2v8nZpQZpaHuPkTyEn9bmJ"
+    },
+    {
+      "step": "permit degenerate-ape-2021",
+      "signature": "3nv4NHJenNPozBkdBCff62xFsuD46msXQ3RU7i4LvKECnMwmppu8V9o1y15kVYLWXui6JWxdFPr47fxNHQ2H2c84"
+    },
+    {
+      "step": "degenerate-ape-2021: alice burns the printing token",
+      "signature": "3BnxvYTTfHxRuisYbuvv834yvCn9AdGFFS6TUJVte4spxemLZdzCK1HKkkEEfaEeJMnbxJt7qnACbPRaxxALBi8B"
+    },
+    {
+      "step": "retire degenerate-ape-2021",
+      "signature": "2Bqsq5b1zKu8gHgBQa9eZi2eUUhv6tvbPSxZfZURP5Fh8wFsUYHNwjKG8HLgMBUhbFV6zLJXjwzgBhRkKUBRnQnJ"
+    }
+  ],
+  "coreSigner": {
+    "refusedByRpcWithoutGetProgramAccounts": true,
+    "refusedNaming": [
+      "5SDCZoEsCUYB8XvthENULQyjyotudNbNxWzZXH1Amjtb",
+      "4KEJgCPPBn76WuYmBQXRUuU8sTG2JTsnSvVoCmt6cyFk"
+    ],
+    "leftBehind": {
+      "tokenAccounts": [
+        "3omVTnDYW3J5G4EDQkGY5hX78PQkw5XBEXYT9joU5Ur6"
+      ],
+      "coreAssets": [
+        "4KEJgCPPBn76WuYmBQXRUuU8sTG2JTsnSvVoCmt6cyFk"
+      ]
+    },
+    "moved": {
+      "token2022Units": "1000000",
+      "coreAssetInCollection": "CohFrUDsniAQK5JCA6rZURaviW9wLBuBoeaF6mSN3poP"
+    },
+    "emptyFrozenToken2022AccountClosed": true
+  },
+  "v1Nfts": {
+    "solpunks-2021": {
+      "converted": false,
+      "refusedWhilePrintingTokenOut": false,
+      "retired": true
+    },
+    "degenerate-ape-2021": {
+      "converted": true,
+      "refusedWhilePrintingTokenOut": true,
+      "retired": true
+    }
+  },
+  "passed": true
+}

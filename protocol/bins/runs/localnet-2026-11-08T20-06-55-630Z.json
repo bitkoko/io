@@ -1,0 +1,104 @@
+{
+  "cluster": "localnet",
+  "rpc": "http://127.0.0.1:8899",
+  "genesisHash": "E6iFphZTzotcF9Ay8SsQhY54rYaeqw7uATfE4U3SBevU",
+  "programId": "88JSHtfqPS87pCfooie1qceHnYL8Hx1A2iTGnRNA5Yya",
+  "admin": "AMJzbk8VFnJTGpYPRqEFdeR1vLwHJcRLHMfJDWQ7DLSa",
+  "alice": "5Zrtqy882zYTcsHzJhnowChJXv195rabe9BFh9aMMLB",
+  "bob": "2jrce9Q1QT3kedzdqViSfLUFABPDCHgVJijKqfNTkCkE",
+  "binAsset": "2f7UD4RNuS9Q7ozBDHfthhjy8QdrYe375G8coupR89b2",
+  "mint": "6sC7fkVyMFtP2M6psV1wvKQJCxX3NtqtEFtoD4ZPhGsY",
+  "junk": {
+    "junk-alice-1": "85QSsXQoiiUByQu3J572AfaExsMh3Dbh5dRPeXMz3Xmr",
+    "junk-alice-2": "8skA9U4jLJP41VnMdAGw5W8fYEzHRCVgygeEyeN3CRuc",
+    "junk-bob": "3HfXm19Jy8unEs9JkdJUa8xr77JyPJMgAoGLkVt6uRc1"
+  },
+  "resumed": false,
+  "steps": [
+    {
+      "step": "create bitkoko-test-bin",
+      "signature": "3LiSiz7QfNxPBpmASCvJEeRrvpGs8K3pq6pMbpRdCJuMeRknh8mp1HEy5H8bNdL6toEKyS7fqgRUdQzDZAo5MTXv"
+    },
+    {
+      "step": "reward mint, reserve, no authority",
+      "signature": "4HqPsrNiwwcx1LcMH9MZmpMCGhDohJJWvPCtFB5VSBFEPDf6YtDmFydDLnCncPDW6L21ATG58acphavwpExHUNMx"
+    },
+    {
+      "step": "init_config",
+      "signature": "5NAm9Ug2yzzYT2kftkR82NHxjqirCQJpLkDaqepyZj1oBWsuosoujmVMgu8wuQEajXRoDXPyhFBKGvsGLHFgdzpA"
+    },
+    {
+      "step": "activate_bin",
+      "signature": "5F6rrxAgNxEK6NCFc7VcNQDRBULCxyMbpERrAkd7B2wUK2BdF7N236WPX2g2hQaHVjd7HUxntPMYCXw6GWj5rUUo"
+    },
+    {
+      "step": "fund alice and bob",
+      "signature": "4CLDUatG9hj2JiPSEAYvgc7uRi1xxGYcawuZqpNVc7WQLJx7NvNmCR3Hp8Q8vKpa3C3JWtHnHjDpambsTv5VV53X"
+    },
+    {
+      "step": "create junk-alice-1",
+      "signature": "8FL9bprp6h7C2b7aHi6Pk6XCtxmSw576STZxhC81KbzG9HUxjb1t5zdnkqyCQzT8zJiaKaUXekeyVzvRDHA8NG4"
+    },
+    {
+      "step": "create junk-alice-2",
+      "signature": "66Ha5Rvyk7T3TketN8C7LCEQiUNoCReVQKJzGWJB8VzZmjeh4nHdzw3RyMe7PkJTVQ3XRqtgDePvGK1hmgX35W49"
+    },
+    {
+      "step": "create junk-bob",
+      "signature": "3pK1C7KSh4HEcCwbMhNV4BWTPJ8dxcv3LqTxgZUSikK7sdX33zHEFE4FoC7dX8RVZebUJKiEvQeiCfxB9CQLxv8G"
+    },
+    {
+      "step": "create_permit junk-alice-1",
+      "signature": "2UF7tjDKZum6zWKisV6YN54Ydk3LYprgYVFhdPWPEugNkJeRfs5NLjp3Jo7BAg6kFXwbKjAxSntuVjLT9VrNtF6A"
+    },
+    {
+      "step": "retire_and_reward junk-alice-1",
+      "signature": "66SPLP6qigaYTQEdCAHGxq5qVhtHmZjwPNwbEkVfjtrYQSmizzKjxRNKWwfaMwRQHYVerzhzv5oAWijf5ihiptp9"
+    },
+    {
+      "step": "create_permit junk-alice-2",
+      "signature": "7qXzorFygqVZ54zztD6R84Uf3MmwzgyhJHbHCz24HaVscvunYGXWFpW3316ZDHqTKFch6W3TBdqKiwVQJ365To9"
+    },
+    {
+      "step": "retire_and_reward junk-alice-2",
+      "signature": "2NCWr9TjMFRnv23go2DYFLB1dnM7DseAripWSzVbybsKbyH6AYTGWvggQuqaVc1DwJ5ahLXsj3Br6ET9jGBugCAP"
+    },
+    {
+      "step": "create_permit junk-bob",
+      "signature": "uiYmka1kzcHkyvGBzvQquGn9DN4zvfB51uZzUYAygbAYqeLkmP7M2xQxjkQmvxxaPAkK3CCznKzZdHVDSxRzoxN"
+    },
+    {
+      "step": "retire_and_reward junk-bob",
+      "signature": "3LpswZbiBCz3f1dFyh6xW4kJVD9u39kts2p1Bdh3D4B16MArcupJVSSubCbzfJpE4d77659G9MqFXtDDsYkQ9vUn"
+    },
+    {
+      "step": "close_campaign",
+      "signature": "2USSR8Qa8skdTrpgbWXBpVarowS5tBAdR6XsLsdohzX9XuWmNna3Bv8Qv4VwXya89j5LxVqQo1PXdNrnRMrktpPZ"
+    },
+    {
+      "step": "bob sends 20 to alice",
+      "signature": "3ojsE5u8Z6v8kjG6KaiPos5B3M7StEPkjULWkEt3fwqe3qJ6VGJmhm8VZ2K7oy3mcmRdLZhR5y91ZPCSe1akpAMS"
+    },
+    {
+      "step": "redeem_bin alice",
+      "signature": "6mT445p8n5MfZ4sHq2URgG732sPMmdDjhS1Ej3dAPnamd9PoUkQ8pq9ZbVnYtNry8x67zEZFUDCYfdobuthktyU"
+    }
+  ],
+  "outcome": {
+    "binStatus": "redeemed",
+    "binCost": 65,
+    "receiptCount": 3,
+    "historyHead": "702d18823b809175dc2119a65bcf2ba51b1e772e07c08988856b65b991769aad",
+    "campaignStatus": "closed",
+    "paid": 65,
+    "burnedAtClose": 35,
+    "supplyAfter": "0",
+    "binOwner": "5Zrtqy882zYTcsHzJhnowChJXv195rabe9BFh9aMMLB",
+    "junkBurned": [
+      true,
+      true,
+      true
+    ]
+  },
+  "passed": true
+}

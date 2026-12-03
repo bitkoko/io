@@ -1,0 +1,37 @@
+[package]
+name = "bitkoko_gateway"
+version = "0.1.0"
+description = "Bitkoko Gateway: migrate a retired Ethereum NFT to a Metaplex Core successor on Solana"
+edition = "2021"
+# The Gateway's own code. It also compiles in mpl-core, under the Metaplex NFT Open Source License 1.0
+# (see protocol/bins/licenses/).
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "bitkoko_gateway"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = { version = "=0.32.1", features = ["init-if-needed"] }
+mpl-core = { version = "=0.12.1", default-features = false, features = ["anchor-0-32"] }
+solana-sha256-hasher = "2.2"
+solana-keccak-hasher = "2.2"
+solana-secp256k1-recover = "2.2"
+solana-instructions-sysvar = "2.2"
+
+[dev-dependencies]
+libsecp256k1 = { version = "0.6", default-features = false, features = ["std", "static-context", "hmac"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

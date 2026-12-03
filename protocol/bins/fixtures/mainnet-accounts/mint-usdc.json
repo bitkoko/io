@@ -1,0 +1,21 @@
+{
+  "label": "mint-usdc",
+  "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "fetchedFrom": "https://api.mainnet-beta.solana.com",
+  "slot": 467721085,
+  "fetchedAt": "2026-11-10T12:30:16.519Z",
+  "summary": {
+    "program": "SPL Token",
+    "supply": "8874289420705837",
+    "decimals": 6,
+    "mintAuthority": "BJE5MMbqXjVwjAF7oxwPYXnTXDyspzZyt4vwenNw5ruG",
+    "freezeAuthority": "7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar"
+  },
+  "account": {
+    "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "lamports": 560116764991,
+    "executable": false,
+    "data": "AQAAAJj+huiNm+Lqi8HMpIeLKYjCQPUrhCS/tA7Rot3LXhmbLSCOhB6HHwAGAQEAAABicKqKWcWUBbRShshncubNEm6bil06OFNtN/e0FOi2Zw=="
+  }
+}

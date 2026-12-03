@@ -1,0 +1,20 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+bitkoko_bins = "FE3CNRov5qb3CjRWmAASJgRbaxdVUhd6a2XY8ZK2hoVN"
+
+[programs.devnet]
+bitkoko_bins = "FE3CNRov5qb3CjRWmAASJgRbaxdVUhd6a2XY8ZK2hoVN"
+
+[provider]
+cluster = "devnet"
+# Never the mainnet default key (~/.config/solana/id.json). See docs/BINS-BUILD-PLAN.md.
+wallet = "~/.config/solana/bins-devnet.json"
+
+[scripts]
+test = "cargo +1.98.1 test -p bitkoko_bins --tests -- --nocapture"

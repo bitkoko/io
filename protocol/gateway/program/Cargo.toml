@@ -1,0 +1,20 @@
+[workspace]
+members = ["programs/*"]
+resolver = "2"
+
+# Its own workspace, so building or changing the Gateway never touches the reviewed Bins build
+# (protocol/bins). Cargo.lock started as a copy of Bins' lock, so both use the same crate versions.
+
+# The toolchain the verifiable build (solana-verify build) runs in, as for Bins: a release deploys only that build.
+[workspace.metadata.cli]
+solana = "4.3.0"
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
+
+[profile.release.build-override]
+opt-level = 3
+incremental = false
+codegen-units = 1

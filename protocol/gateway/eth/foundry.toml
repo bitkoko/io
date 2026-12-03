@@ -1,0 +1,21 @@
+# The Ethereum side of the Gateway test bed (docs/GATEWAY-SPEC.md): test token contracts, and the OpenSea Shared
+# Storefront compiled from its verified source (fetched by protocol/gateway/test-bed/setup.ts into vendor/, never
+# committed: the verified source declares no license). Local chain only.
+[profile.default]
+src = "contracts"
+out = "out"
+libs = ["lib"]
+remappings = ["@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/"]
+# Pinned: contracts/BitkokoRetirementRouter.sol is the contract deployed on Ethereum (Sepolia now, mainnet later), and
+# the app checks its deployed code against the hash of this build, so the compiler and target must not drift.
+solc_version = "0.8.38"
+evm_version = "cancun"
+optimizer = false
+
+# The Storefront exactly as deployed: solc 0.5.17, optimizer off (Blockscout's verification record).
+[profile.storefront]
+src = "vendor"
+out = "out-storefront"
+solc_version = "0.5.17"
+optimizer = false
+evm_version = "istanbul"

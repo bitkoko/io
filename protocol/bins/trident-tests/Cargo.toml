@@ -1,0 +1,25 @@
+# Trident fuzz tests for the Bins program (spec §7 item 6). Its own workspace, as Trident expects.
+# Run from this directory: `trident fuzz run fuzz_bins [hex seed]`. See README.md here.
+[workspace]
+
+[package]
+name = "bins_fuzz"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[[bin]]
+name = "fuzz_bins"
+path = "fuzz_bins/test_fuzz.rs"
+
+[dependencies]
+trident-fuzz = "=0.12.0"
+# Only for building instructions and reading accounts; the program itself runs from its .so.
+bitkoko_bins = { path = "../programs/bitkoko_bins", features = ["no-entrypoint"] }
+anchor-lang = "=0.32.1"
+anchor-spl = { version = "=0.32.1", default-features = false, features = ["token", "associated_token", "token_2022"] }
+mpl-core = { version = "=0.12.1", default-features = false, features = ["anchor-0-32"] }
+mpl-token-metadata = "=5.1.1"
+borsh = "1.5.3"
+solana-sha256-hasher = "2.2"

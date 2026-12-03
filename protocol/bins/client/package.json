@@ -1,0 +1,42 @@
+{
+  "name": "@bitkoko/bins-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript client and demo script for the Bitkoko Bins Protocol",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "demo": "tsx scripts/demo.ts",
+    "typecheck": "tsc --noEmit",
+    "post-checks": "tsx scripts/post-checks.ts",
+    "fetch-mainnet-nfts": "tsx scripts/fetch-mainnet-nfts.ts",
+    "fetch-mainnet-accounts": "tsx scripts/fetch-mainnet-accounts.ts",
+    "race": "tsx scripts/race.ts",
+    "check-upgrade-authority": "tsx scripts/check-upgrade-authority.ts",
+    "squads-rehearsal": "tsx scripts/squads-rehearsal.ts",
+    "client-checks": "tsx scripts/client-checks.ts",
+    "squads-init": "tsx scripts/squads-init.ts",
+    "ui-seed": "tsx scripts/ui-seed.ts",
+    "devnet-setup": "tsx scripts/devnet-setup.ts",
+    "devnet-offers": "tsx scripts/devnet-offers.ts",
+    "devnet-close": "tsx scripts/devnet-close.ts",
+    "test-art": "tsx scripts/test-art.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@metaplex-foundation/mpl-core": "1.10.0",
+    "@metaplex-foundation/mpl-token-metadata": "3.4.0",
+    "@metaplex-foundation/umi": "1.6.0",
+    "@metaplex-foundation/umi-bundle-defaults": "1.6.0",
+    "@metaplex-foundation/umi-web3js-adapters": "1.6.0",
+    "@noble/hashes": "1.8.0",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.99.0",
+    "@sqds/multisig": "2.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

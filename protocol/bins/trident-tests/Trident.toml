@@ -1,0 +1,21 @@
+# Trident manifest for the Bins fuzz test. Programs run from their binaries: the Bins program, built
+# for SBPF v0 because Trident's VM cannot run v3 (the README has the command), and Metaplex Core and Token Metadata as pinned from mainnet
+# (scripts/fetch-fixtures.sh). Paths are relative to this directory.
+
+[fuzz.metrics]
+enabled = true
+json = true
+
+# Deployed upgradeable; this upgrade authority (a fixed address, `[7; 32]`) initializes the config.
+[[fuzz.programs]]
+address = "FE3CNRov5qb3CjRWmAASJgRbaxdVUhd6a2XY8ZK2hoVN"
+program = "../target/fuzz/bitkoko_bins.so"
+upgrade_authority = "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx"
+
+[[fuzz.programs]]
+address = "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+program = "../fixtures/mpl_core.so"
+
+[[fuzz.programs]]
+address = "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
+program = "../fixtures/mpl_token_metadata.so"

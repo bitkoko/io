@@ -1,0 +1,76 @@
+{
+  "cluster": "localnet",
+  "program": "QZX5VuCSnd5pxxkqWdz3E9C1no1YaLkTH1qNzzEE5hb",
+  "squadsProgram": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf",
+  "multisig": "HbiJzKJKzAzzB8v63BnzdTHEKr94XPZ2MpCS5LU4DpXv",
+  "vault": "12GTd8ZYC6ESpjGa96grguPBiYMGeG6QoHtEacw5DqMz",
+  "threshold": 2,
+  "members": 3,
+  "timeLockSeconds": 5,
+  "admin": "kFbA7GBxUqJCrCwHh2T2Xj9tZGSuKqGmmzua2XkJ6tw",
+  "rewardMint": "2i4YTXsZs6G3Y7bY8wK9o6p6aqckR5p8YUgPovbaj2LT",
+  "signatures": {
+    "fund the admin": "2kGnAewc4rUFStQDgVuiwbHaeXeLbkeYTZBFaE7kPrfrF7ooETKs1MJqEoBuKxazFek1eXV4KVqDAG3C6djeArji",
+    "fund a stranger": "5P9yqWVkgAQBqQJc6MZsThDnAFRMd9m9Y4NZV4UaWdnEaPhcFr14uaavrofs1cA5pHqG6ugb9ym5DgHvHNUB3997",
+    "create multisig and fund its vault": "27zscs6tjqQWzXnHc7jpLasDdf9w3ZKVjpB2qZK6WF2r2QhvyVNUXmhcFNdTfGM2XLmm9kJjjaG1wy4TfhvJWZWx",
+    "upgrade authority to the vault": "3rMHZw3Muacxve577szzdu35gKNavwCR5dV1tSnKCtHUBh8nbxjUqX1DeT5TK9XYPfuiEicgs4XKbJTcqT7LUuJz",
+    "propose init_config for the vault": "3EyiqvXjvdbgZCEfLnu6gXbC5PZko9iBSfEK27XKRfDgtHE48RFvfgxrCm48qAi7hCTZKBUg7LZTYo5Pf3JXauGq",
+    "approved by the deploy key": "Ls4mq5zfgYMWNxDpFizbKnPcXLtU52ssifLeWR8RQCQ6f1wA1AJ8CoqoRcSZ56wr4Rvfu2ezzLiTW3VJNDS99bc",
+    "approved by member B": "4vS33nbuKKYkH8xeNCqnKWEio3Y3K7G9s4GmkKjnVU5YDFHPzpDNiMJ4yj9vJb3TZShURDMikTrCeSMdSceGVYgb",
+    "execute init_config through the multisig": "TMkkzszzdKDpStJFM554jS8eHvgUqhfN2fuUD7rFmbjtNdgv7gUtHP469sGBbxpUUvjfNtZbe6dMwRwwaa1xikJ",
+    "the named admin pauses intake": "2uoSiPqbQSLg3khJUadLEfm8XvADG2kTmfdE9322YG3UJZPXynzSrY79NaamfSFRYRX1z1wVVp37dVVFXD2bdmZt",
+    "the named admin resumes intake": "4xNzmrk8WRcxv2KHML7ghGMtQ3yqpJwQ1f8QsPUZesbhb9jvuSWmRH1fLzronh1rLBZrsfcRQAt414gN1ccF4Qba"
+  },
+  "results": [
+    {
+      "check": "the program's upgrade authority is the multisig's vault",
+      "ok": true,
+      "detail": "HbiJzKJKzAzzB8v63BnzdTHEKr94XPZ2MpCS5LU4DpXv vault 12GTd8ZYC6ESpjGa96grguPBiYMGeG6QoHtEacw5DqMz"
+    },
+    {
+      "check": "the deploy key cannot initialize",
+      "ok": true,
+      "detail": "NotUpgradeAuthority"
+    },
+    {
+      "check": "a stranger cannot initialize",
+      "ok": true,
+      "detail": "NotUpgradeAuthority"
+    },
+    {
+      "check": "execution waits for the time lock",
+      "ok": true,
+      "detail": "TimeLockNotReleased"
+    },
+    {
+      "check": "nothing was initialized meanwhile",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "the config's admin is the key the multisig named",
+      "ok": true,
+      "detail": "kFbA7GBxUqJCrCwHh2T2Xj9tZGSuKqGmmzua2XkJ6tw"
+    },
+    {
+      "check": "the config's reward mint",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "the vault is not the admin",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "a second init_config is refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "intake is paused",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "cluster": "localnet",
+  "rpc": "http://127.0.0.1:8899",
+  "genesisHash": "4QaPjiSRj9TkQUxUWVaa9UNmutbk1a5mbhJjtLCccs1U",
+  "programId": "88JSHtfqPS87pCfooie1qceHnYL8Hx1A2iTGnRNA5Yya",
+  "admin": "AMJzbk8VFnJTGpYPRqEFdeR1vLwHJcRLHMfJDWQ7DLSa",
+  "alice": "9xDzwpNof6v3Vq9TjocWPwW2nCgB263nq3ZvVUKaeeQ1",
+  "bob": "DJDwkPyfGhfpKC6YS6TVRP8eUi4cRr9nCQGneNGPvAy6",
+  "binAsset": "7XS85GgVFiVM3xPJ4ea3wEWgy4hYiXvmGFK1qDj45d1u",
+  "mint": "5jyQecEWJKgXoxVmcsTcDisSNU3WE1DDqiWzWutwTUX6",
+  "junk": {
+    "junk-alice-core": "fftyoPn2D9fFWFGx5uWqaYw6xfUrxBu2exyv3LFcMMG",
+    "junk-alice-nft": "DGvQy1aBUSkYjisJuDajkjZENcaUmnnHRhWktPkVEH6X",
+    "junk-bob-pnft": "2eJPwJTtLHmh9rrPEEdabnCbdcAeWawbWvhZxAJnTpzs",
+    "junk-bob-tokens": "9hbuY2M3tMw5h3U4yfw32bNKxrad3yBsvpK2LjXqQizZ"
+  },
+  "resumed": false,
+  "steps": [
+    {
+      "step": "create bitkoko-test-bin",
+      "signature": "5Lz4BYGjtGy9Y2JyTHx3cpAwhWMxQP3KErHm5qazJXRiyqPQH8anNHXfzrUHaQd5ugdHSvQp58h6KbJDbUwwjbu3"
+    },
+    {
+      "step": "reward mint, reserve, no authority",
+      "signature": "2TfU4mPnWnnKuR6bywYULLq1aX4VFMg1ckZJqubi79f48NUSZ5Wdx2z1zBuqbVWEh1uEP9AUdpYiyHJATsHNp1J4"
+    },
+    {
+      "step": "init_config",
+      "signature": "zsBkiNHVMk5T9AVYyhHeNxE8Bk6ebzbK7GEmVjX52R4foQqYGSqU85t4RJSkFqPBagPws3MB7EuiP3D7DuzL5sX"
+    },
+    {
+      "step": "activate_bin",
+      "signature": "4auncJnEiN1VCBu7D3YNzyFWKkCWfQFAunU1mXF15MLpj2JHYijZiTizivygy3Ma9ffqHyZLHDjjnm1ucpw7w4bP"
+    },
+    {
+      "step": "fund alice and bob",
+      "signature": "2vUhs9BzJMgfS7fnfmu9tyCKDXg8ZcABDVpqhLPCxbZsakzhe8hbjGAELLQzKT28x536cLM13tKUAFuAPyYTK6Gc"
+    },
+    {
+      "step": "create junk-alice-core",
+      "signature": "2x4VzzCmqALj7LpqMDrhgkGu4KNP5BET1ULbxieu7TiyHNdzPHkxZpz2F9Kr8LvJjB296oaD6SeQLnD2u1F4eGrL"
+    },
+    {
+      "step": "create junk-alice-nft",
+      "signature": "5gsKMR29RQREErTAgZ37BVjMVi4GMU6N8J22QG5oMC8HvrWj5zAnCJmyRt44U4GHG2PZv95fSpFhgGx28wF91kfW"
+    },
+    {
+      "step": "create junk-bob-pnft",
+      "signature": "isbm2C64ij5Adq6ZhBYxNKpFfjB87jemVWxkyCen9jA3Lgg6Qfn24Kuy5qGbsTRxgTVK65dyQ66ZMSDg3BPgZ8w"
+    },
+    {
+      "step": "create junk-bob-tokens",
+      "signature": "4rBupomD13NahwXxaUGyeKkoWw9yUPTQ7ixuDJDY5tgYtY5bq64eq7HYsyKCHDzpBFnifnAJ5hkJ8YgMiUWKzwTX"
+    },
+    {
+      "step": "permit junk-alice-core",
+      "signature": "2iVHBh2HQMpwm8tE4iGeCdCQPtHNv3c2JGmDuWuH8rLQetCbNS1wZiAckQMoxxNwjnA3FB93pxGrcH3F1SBqXt8K"
+    },
+    {
+      "step": "retire junk-alice-core (core)",
+      "signature": "5qTYkHqXKRM3THeBsfWj11BdfDKGX9wSbA9VaqSZcUoB8euipgjW6osXqakEzgCvSbMTRLW2TAby1Kd2oqjAL1Ud"
+    },
+    {
+      "step": "permit junk-alice-nft",
+      "signature": "5boo99ByzbXcsJcXcFZ9UwdJyuQpdh8JVfpuWRuKoE98vYfqd2DBQ9ntVtNPZGFTyAuN4Xh9stnC6r1THp4WYaqy"
+    },
+    {
+      "step": "retire junk-alice-nft (nft)",
+      "signature": "5XrZYRo6FALdCLVjEm3TmoQ9AvcECPK29FPWeCGDi4mymhThFfCjwAmP4GZeiWWbp1LUNcS13yjPD9cDQyHHFRqQ"
+    },
+    {
+      "step": "permit junk-bob-pnft",
+      "signature": "D72M8KqxXrn83Seki279eRzmwQ71tAUyo44phwsDyy6DccWB4BDLEjbWnoR9RXAwgvxvkkQ15kkGFyxD2DDRnZr"
+    },
+    {
+      "step": "retire junk-bob-pnft (pnft)",
+      "signature": "k3onYsUJ8eJcBoTh5di6zmHD6q8reN1yaDxLkZAXPkceLAfRGmFhoGWPHhE2Y2i4KvoX9BNWALZA9vQDDFGXndj"
+    },
+    {
+      "step": "permit junk-bob-tokens",
+      "signature": "3NvXxjKbfV81VM7euy1XNCrnj1ViEgXTxP8YHY5EzBqhYB8Hy1AYj2LJ54kkuThAqZaZhoFgbRoS9BZsvKCLfjcv"
+    },
+    {
+      "step": "retire junk-bob-tokens (spl)",
+      "signature": "5gz7BWfRj7Jzy1UTuMSWgo2XJcSZnGXLAChukepmaviy3jfpWfH5Wu2VxWK2vu1ZJ93QYhw1zj3optkyPgLocq6j"
+    },
+    {
+      "step": "close_campaign",
+      "signature": "8gExKfKoGevRch1UW6FYKRC2peTwESUSu3a9bvnYa1CWNGFcSTbKUbjxHAApkJAwR25Hxd4oNCSZRfj7zYu5k7V"
+    },
+    {
+      "step": "bob sends 30 to alice",
+      "signature": "65V47BeV9LEyB99LWJx9KaLFjXDgcnuKXjn1nAiCySNLEfLa58EgF3dwqKNPn3qxhWvWPUELdUu9Fc5VkJYYckLk"
+    },
+    {
+      "step": "redeem_bin alice",
+      "signature": "4xUukghY3NdW6guPGsvkjPu8s5nQi3G2gEQgvfcTXqTfqGMfYTyKFPSCyTcepwde8MYgbjk2weY787jri4thPCG7"
+    }
+  ],
+  "intakeSolChange": {
+    "junk-alice-core": -0.00413924,
+    "junk-alice-nft": 0.00515932,
+    "junk-bob-pnft": 0.00456772,
+    "junk-bob-tokens": -0.00098636
+  },
+  "outcome": {
+    "binStatus": "redeemed",
+    "binCost": 65,
+    "receiptCount": 4,
+    "historyHead": "ae5ba491994e378ff8c191a80784b9418c671dfd4d550c92487971eb22233105",
+    "campaignStatus": "closed",
+    "paid": 65,
+    "burnedAtClose": 35,
+    "supplyAfter": "0",
+    "binOwner": "9xDzwpNof6v3Vq9TjocWPwW2nCgB263nq3ZvVUKaeeQ1",
+    "junkBurned": {
+      "junk-alice-core": true,
+      "junk-alice-nft": true,
+      "junk-bob-pnft": true,
+      "junk-bob-tokens": true
+    }
+  },
+  "passed": true
+}

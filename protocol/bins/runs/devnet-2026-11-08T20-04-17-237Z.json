@@ -1,0 +1,134 @@
+{
+  "cluster": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programId": "88JSHtfqPS87pCfooie1qceHnYL8Hx1A2iTGnRNA5Yya",
+  "admin": "Arqm7azG3WdMqZRfGTwgSDznu9H29xQzHH9aU6SqAaaW",
+  "alice": "7KmTqDgqTkMpSoDAm2f9ypgqobKncUQ7iiDbgcojmH94",
+  "bob": "3EpmVBNMzUAVgtsxJx1CcrEMaZSfMMLgPq4eCJY5A8qo",
+  "binAsset": "CMN5PZBi4f3rDRhviXaJxbPjsKnVDUSpctWqGfFi4zjo",
+  "mint": "3g9jj7vdjDnj1vNd5zEybELYFgeqgCKxQdNnt8haT1i7",
+  "junk": {
+    "junk-alice-1": "BgX2ehsKHLSrKF7bKCDKHmPbf7pYwpKfjQfdxHt7vDgZ",
+    "junk-alice-2": "7dfJ7A3zxTnDtgzSJLJtR49ZCixPEGoTd8rw4uDk4WGw",
+    "junk-bob": "FrCR92HQ98j9booLiS96WLJLiDp9qtrYQf9yop2ECuN9"
+  },
+  "resumed": true,
+  "steps": [
+    {
+      "step": "fund alice and bob",
+      "signature": "JSzLW5do7rSQEcNxzgMbfmFzm6AHcd4cZ9dVDBiNfX3URY6W4fEFWEtTFZqVBCs7vNPCcVafF7AH2mfXwY87ruQ"
+    },
+    {
+      "step": "create junk-alice-1",
+      "signature": "2B4uN1T4G8zCp8LYyBSx9Y1QyhbPpumvqGnPzpgzHQtgnUQ1YPmCBYH9t55rYCNvb4LEPyrLqaYuRmUVet2a2vVa"
+    },
+    {
+      "step": "create junk-alice-2",
+      "signature": "4kxqXJzdCTWcWiYc22qMvQsKi7sjEL9ujG97CRjKKvDBj3SUnn8C5fuyvk67po8B8rMJk3BGEEKAzsDgwbdZ7vp6"
+    },
+    {
+      "step": "create junk-bob",
+      "signature": "3bUFpZDLzPmaWWLjs4L32sxSVC8qudga1b4pLUJkLKP2unVD87UkBQc39HRsSB7dXSgsbuuw2nV5vCA6YWpUzKX2"
+    },
+    {
+      "step": "create_permit junk-alice-1",
+      "signature": "44GxA3x1Jd9d8zUszJ4JujDEYnLdtz3X7jzvpKARaKgnBg2quUpHtdUGRrDbMK7sDoxvadMQ2DR3izdXt92LDwdS"
+    },
+    {
+      "step": "retire_and_reward junk-alice-1",
+      "signature": "5QVokcULAUBExgNZGSwrCJkyJWwZ8kVFSMJYUwGZVijMRAG2rQc7PbnK4xJsKcprZguynVhF6BQkixDL5cUVyGSX"
+    },
+    {
+      "step": "create_permit junk-alice-2",
+      "signature": "5LmFPvb2iLiUffzRHakpifRuLmZDnGgYMV7fa1WeHkLuRLjFhcvkT7pNByqfCnBjyRmS6aCdDGndoqgfLfK5Mkwf"
+    },
+    {
+      "step": "retire_and_reward junk-alice-2",
+      "signature": "3VWc56ubAq2c6Ys8vxo9fZfY91ZmNCYuu9tG1HLxcVAcswUpbH4Efurr6ta4rRogVVCxNLmyH7LGAXi9S7VxCco"
+    },
+    {
+      "step": "create_permit junk-bob",
+      "signature": "ikFRYBpfTocFM5AS4JC3QisMiGuqQVXi5jMp5WfUeUFCmjVR8k96BZ7bzc68KCHMkXqkSfEprZtcmUcs364yH26"
+    },
+    {
+      "step": "retire_and_reward junk-bob",
+      "signature": "3u5ex6Dk6Uciogo6WvZCm1xVzZefnU6HgfMBMnRuynaQVRq8eBQ93h9m1UK9ar6m3bA6wHJQ65cBB2s27oHuisNK"
+    },
+    {
+      "step": "close_campaign",
+      "signature": "3nPsKUt3XV9t2GRAtbk7c5CHh7tFHT2bXLZ2XZttMvCj2Fw2FgUsnM7QTxvMvrhSoEeh5xrYuVDFBUq4y7bAGbf1"
+    },
+    {
+      "step": "bob sends 20 to alice",
+      "signature": "iCVohivZJ98T4vnLhxgcXCrFrrJksTWhtAaStTQYAgaYhiKzWEkHGb88h3xTFsW6GhHdtHYDjSacMHepoXL3Mkv"
+    },
+    {
+      "step": "redeem_bin alice",
+      "signature": "aNEpMyJ6ojHcG2qBeuBzTNoSwxWWHKpJ12mBaPabttDpb6EWtCKngjSQHNR612YczenR7EFcBVMpaE3QSF5AUqx"
+    }
+  ],
+  "outcome": {
+    "binStatus": "redeemed",
+    "binCost": 65,
+    "receiptCount": 3,
+    "historyHead": "2ec0b9f2fc04e23e0043bd3d1c9628a0bf2823763f02153abb98b5fc12a4b4ae",
+    "campaignStatus": "closed",
+    "paid": 65,
+    "burnedAtClose": 35,
+    "supplyAfter": "0",
+    "binOwner": "7KmTqDgqTkMpSoDAm2f9ypgqobKncUQ7iiDbgcojmH94",
+    "junkBurned": [
+      true,
+      true,
+      true
+    ]
+  },
+  "passed": true,
+  "deployment": {
+    "deploySignature": "4jH3CQCYbUE7C3XBc1fkVyfbdCVea2PA4DWNFPavar54VMT6BikH8L4rz7x1rBUM5p8bLoRzUB6FKbLn8sKLonEi",
+    "programData": "CXDRnDWxotPrFHMNz1VHJhGtNTc7q9SeRodbPDQh714g",
+    "upgradeAuthority": "Arqm7azG3WdMqZRfGTwgSDznu9H29xQzHH9aU6SqAaaW",
+    "deployedSlot": 520134188,
+    "programSha256": "27737e3e2a3412411b74d58ebe236931c2ace9744ba8dd67d08d63d9cf8960da",
+    "programBytesMatchTestedBuild": true,
+    "devnetCoreSha256": "7e033fd24ce189d9e7dc2600152c6c88ce80d662deeeb7ecc64f0c8437867cf7"
+  },
+  "previousAttempt": {
+    "note": "An earlier run of the first demo version stopped on HTTP 429 from the public RPC after these steps. Its test users were held only in memory and are lost, so its permit for junk-alice-1 (asset owned by a lost key) is permanently unused. Signatures copied from that run's console output.",
+    "steps": [
+      {
+        "step": "reward mint",
+        "address": "3g9jj7vdjDnj1vNd5zEybELYFgeqgCKxQdNnt8haT1i7"
+      },
+      {
+        "step": "mint the supply to the reserve",
+        "signature": "3rrVjP5gGReMFWrkodejqZWj4e7Ycn4ZAKVqLNYnJPybcpNmwBqMYF9UiZPXoQF9acbeFULa2G6cNhXiWB9eTPoi"
+      },
+      {
+        "step": "remove the mint authority",
+        "signature": "5ugUbwZzYLZXdxfxhzhdiethSn9BopNSpnUQf4QCB2h3JvAQQJpURnYQKUuPveT1S5QyF3P4wJ2Vxvu92V8F4wra"
+      },
+      {
+        "step": "init_config",
+        "signature": "3DAUBJkrDJgbyzVs8TcWtC14wQXm3ZsPZKbRTemiCKcFhPmKhzwhLk3LuC6WHrazXY7a5WSqyycjBRMHdkVp3d32"
+      },
+      {
+        "step": "activate_bin",
+        "signature": "pgKxeP9gLXq3zdNGPuA6EjoeaEeHZkNtiFCx8oRiz9Rvq4GahUd9iqaaErcQyELbzxwgvCuDQzfs7jb9o5UYEWU"
+      },
+      {
+        "step": "create_permit alice 1 (never used)",
+        "signature": "4jYyAhV5qf1xFZTaELRLrtpu71qfuCmFHK8ZcqH2SikdB7xsqgs9ZtXd8zcMD8ByAxbjAEYwJwfsxijMR2y4fgrD"
+      }
+    ]
+  },
+  "measuredCost": {
+    "note": "Fee payer's SOL change per transaction, read from devnet",
+    "retire_and_reward junk-alice-1 (creates the token account)": -0.003012,
+    "retire_and_reward junk-alice-2": -0.001524,
+    "retire_and_reward junk-bob (creates the token account)": -0.003053,
+    "redeem_bin": -0.001311
+  },
+  "postChecks": "6 of 6 passed (scripts/post-checks.ts): second init_config, second redemption, second close, permit after redemption, re-retiring a retired asset, set_pause by a non-admin."
+}

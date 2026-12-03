@@ -1,0 +1,531 @@
+crate	version	license	scope
+aead	0.5.2	MIT OR Apache-2.0	program
+aes	0.8.4	MIT OR Apache-2.0	program
+aes-gcm-siv	0.11.1	MIT OR Apache-2.0	program
+agave-feature-set	4.3.2	Apache-2.0	tests/build
+agave-reserved-account-keys	4.3.2	Apache-2.0	tests/build
+agave-transaction-view	6.1.0	Apache-2.0	tests/build
+ahash	0.8.12	MIT OR Apache-2.0	program
+allocator-api2	0.2.22	MIT OR Apache-2.0	tests/build
+anchor-attribute-access-control	0.31.3	Apache-2.0	program
+anchor-attribute-access-control	0.32.3	Apache-2.0	program
+anchor-attribute-account	0.31.3	Apache-2.0	program
+anchor-attribute-account	0.32.3	Apache-2.0	program
+anchor-attribute-constant	0.31.3	Apache-2.0	program
+anchor-attribute-constant	0.32.3	Apache-2.0	program
+anchor-attribute-error	0.31.3	Apache-2.0	program
+anchor-attribute-error	0.32.3	Apache-2.0	program
+anchor-attribute-event	0.31.3	Apache-2.0	program
+anchor-attribute-event	0.32.3	Apache-2.0	program
+anchor-attribute-program	0.31.3	Apache-2.0	program
+anchor-attribute-program	0.32.3	Apache-2.0	program
+anchor-derive-accounts	0.31.3	Apache-2.0	program
+anchor-derive-accounts	0.32.3	Apache-2.0	program
+anchor-derive-serde	0.31.3	Apache-2.0	program
+anchor-derive-serde	0.32.3	Apache-2.0	program
+anchor-derive-space	0.31.3	Apache-2.0	program
+anchor-derive-space	0.32.3	Apache-2.0	program
+anchor-lang	0.31.3	Apache-2.0	program
+anchor-lang	0.32.1	Apache-2.0	program
+anchor-lang-idl	0.1.4	Apache-2.0	program
+anchor-lang-idl-spec	0.1.0	Apache-2.0	program
+anchor-spl	0.32.1	Apache-2.0	program
+anchor-syn	0.31.3	Apache-2.0	program
+anchor-syn	0.32.3	Apache-2.0	program
+ansi_term	0.12.1	MIT	tests/build
+anyhow	1.0.104	MIT OR Apache-2.0	program
+ark-bn254	0.4.0	MIT/Apache-2.0	tests/build
+ark-bn254	0.5.0	MIT OR Apache-2.0	tests/build
+ark-ec	0.4.2	MIT/Apache-2.0	tests/build
+ark-ec	0.5.0	MIT OR Apache-2.0	tests/build
+ark-ff	0.4.2	MIT/Apache-2.0	tests/build
+ark-ff	0.5.0	MIT OR Apache-2.0	tests/build
+ark-ff-asm	0.4.2	MIT/Apache-2.0	tests/build
+ark-ff-asm	0.5.0	MIT OR Apache-2.0	tests/build
+ark-ff-macros	0.4.2	MIT/Apache-2.0	tests/build
+ark-ff-macros	0.5.0	MIT OR Apache-2.0	tests/build
+ark-poly	0.4.2	MIT/Apache-2.0	tests/build
+ark-poly	0.5.0	MIT OR Apache-2.0	tests/build
+ark-serialize	0.4.2	MIT/Apache-2.0	tests/build
+ark-serialize	0.5.0	MIT OR Apache-2.0	tests/build
+ark-serialize-derive	0.4.2	MIT/Apache-2.0	tests/build
+ark-serialize-derive	0.5.0	MIT OR Apache-2.0	tests/build
+ark-std	0.4.0	MIT/Apache-2.0	tests/build
+ark-std	0.5.0	MIT/Apache-2.0	tests/build
+arrayref	0.3.9	BSD-2-Clause	program
+arrayvec	0.7.8	MIT OR Apache-2.0	program
+ascii	0.9.3	Apache-2.0 / MIT	tests/build
+autocfg	1.5.1	Apache-2.0 OR MIT	tests/build
+base16ct	1.0.0	Apache-2.0 OR MIT	program
+base64	0.12.3	MIT/Apache-2.0	program
+base64	0.21.7	MIT OR Apache-2.0	program
+base64	0.22.1	MIT OR Apache-2.0	program
+bincode	1.3.3	MIT	program
+bitflags	2.13.2	MIT OR Apache-2.0	program
+bitvec	1.1.1	MIT	tests/build
+blake3	1.8.7	CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception	program
+block-buffer	0.10.4	MIT OR Apache-2.0	program
+block-buffer	0.12.1	MIT OR Apache-2.0	program
+block-buffer	0.9.0	MIT OR Apache-2.0	program
+blst	0.3.17	Apache-2.0	tests/build
+blstrs	0.7.1	MIT/Apache-2.0	tests/build
+borsh	0.10.4	MIT OR Apache-2.0	program
+borsh	1.8.1	MIT OR Apache-2.0	program
+borsh-derive	0.10.4	Apache-2.0	program
+borsh-derive	1.8.1	Apache-2.0	program
+borsh-derive-internal	0.10.4	Apache-2.0	program
+borsh-schema-derive-internal	0.10.4	Apache-2.0	program
+bs58	0.5.1	MIT/Apache-2.0	program
+bumpalo	3.20.3	MIT OR Apache-2.0	program
+bv	0.11.1	MIT/Apache-2.0	program
+byte-slice-cast	1.2.3	MIT	tests/build
+bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	program
+bytemuck_derive	1.12.1	Zlib OR Apache-2.0 OR MIT	program
+byteorder	1.5.0	Unlicense OR MIT	program
+bytes	1.12.1	MIT	tests/build
+cc	1.11.1	MIT OR Apache-2.0	tests/build
+cfg-if	1.0.5	MIT OR Apache-2.0	program
+cfg_aliases	0.2.2	MIT	tests/build
+cfg_eval	0.1.2	Zlib OR MIT OR Apache-2.0	tests/build
+cipher	0.4.4	MIT OR Apache-2.0	program
+cmov	0.5.4	Apache-2.0 OR MIT	program
+combine	3.8.1	MIT	tests/build
+console_error_panic_hook	0.1.7	Apache-2.0/MIT	program
+console_log	0.2.2	MIT/Apache-2.0	program
+const-oid	0.10.2	Apache-2.0 OR MIT	program
+constant_time_eq	0.4.2	CC0-1.0 OR MIT-0 OR Apache-2.0	program
+cpubits	0.1.1	MIT OR Apache-2.0	program
+cpufeatures	0.2.17	MIT OR Apache-2.0	program
+cpufeatures	0.3.1	MIT OR Apache-2.0	program
+crunchy	0.2.4	MIT	program
+crypto-bigint	0.7.10	Apache-2.0 OR MIT	program
+crypto-common	0.1.7	MIT OR Apache-2.0	program
+crypto-common	0.2.2	MIT OR Apache-2.0	program
+ctr	0.9.2	MIT OR Apache-2.0	program
+ctutils	0.4.8	Apache-2.0 OR MIT	program
+curve25519-dalek	3.2.0	BSD-3-Clause	tests/build
+curve25519-dalek	4.1.3	BSD-3-Clause	program
+curve25519-dalek-derive	0.1.1	MIT/Apache-2.0	program
+darling	0.23.0	MIT	tests/build
+darling	0.24.1	MIT	tests/build
+darling_core	0.23.0	MIT	tests/build
+darling_core	0.24.1	MIT	tests/build
+darling_macro	0.23.0	MIT	tests/build
+darling_macro	0.24.1	MIT	tests/build
+der	0.8.3	Apache-2.0 OR MIT	program
+derivation-path	0.2.0	MIT OR Apache-2.0	program
+derivative	2.2.0	MIT/Apache-2.0	tests/build
+digest	0.10.7	MIT OR Apache-2.0	program
+digest	0.11.3	MIT OR Apache-2.0	program
+digest	0.9.0	MIT OR Apache-2.0	program
+eager	0.1.0	MIT	tests/build
+ecdsa	0.17.0	Apache-2.0 OR MIT	program
+ed25519	1.5.3	Apache-2.0 OR MIT	tests/build
+ed25519	2.2.3	Apache-2.0 OR MIT	tests/build
+ed25519-dalek	1.0.1	BSD-3-Clause	tests/build
+ed25519-dalek	2.2.0	BSD-3-Clause	tests/build
+educe	0.6.0	MIT	tests/build
+either	1.19.0	MIT OR Apache-2.0	program
+elliptic-curve	0.14.3	Apache-2.0 OR MIT	program
+enum-iterator	2.3.0	0BSD	tests/build
+enum-iterator-derive	1.5.0	0BSD	tests/build
+enum-ordinalize	4.4.2	MIT	tests/build
+enum-ordinalize-derive	4.4.2	MIT	tests/build
+equivalent	1.0.3	Apache-2.0 OR MIT	program
+feature-probe	0.1.1	MIT/Apache-2.0	tests/build
+ff	0.13.1	MIT/Apache-2.0	tests/build
+ff	0.14.0	MIT/Apache-2.0	program
+fiat-crypto	0.2.9	MIT OR Apache-2.0 OR BSD-1-Clause	program
+find-msvc-tools	0.1.15	MIT OR Apache-2.0	tests/build
+five8	0.2.1	MIT	program
+five8	1.0.0	MIT	program
+five8_const	0.1.4	MIT	program
+five8_const	1.0.0	MIT	program
+five8_core	0.1.2	MIT	program
+five8_core	1.0.0	MIT	program
+fnv	1.0.7	Apache-2.0 / MIT	program
+foldhash	0.1.5	Zlib	tests/build
+funty	2.0.0	MIT	tests/build
+futures-core	0.3.34	MIT OR Apache-2.0	program
+futures-task	0.3.34	MIT OR Apache-2.0	program
+futures-util	0.3.34	MIT OR Apache-2.0	program
+generic-array	0.14.7	MIT	program
+getrandom	0.1.16	MIT OR Apache-2.0	program
+getrandom	0.2.17	MIT OR Apache-2.0	program
+getrandom	0.3.4	MIT OR Apache-2.0	tests/build
+getrandom	0.4.3	MIT OR Apache-2.0	program
+glob	0.3.4	MIT OR Apache-2.0	tests/build
+group	0.13.0	MIT/Apache-2.0	tests/build
+group	0.14.0	MIT/Apache-2.0	program
+hash32	0.3.1	MIT OR Apache-2.0	tests/build
+hashbrown	0.13.2	MIT OR Apache-2.0	program
+hashbrown	0.15.5	MIT OR Apache-2.0	tests/build
+hashbrown	0.17.1	MIT OR Apache-2.0	program
+heck	0.3.3	MIT OR Apache-2.0	program
+hermit-abi	0.5.3	MIT OR Apache-2.0	tests/build
+hkdf	0.12.4	MIT OR Apache-2.0	tests/build
+hmac	0.12.1	MIT OR Apache-2.0	program
+hmac	0.13.0	MIT OR Apache-2.0	program
+hybrid-array	0.4.15	MIT OR Apache-2.0	program
+ident_case	1.0.1	MIT/Apache-2.0	tests/build
+indexmap	2.14.2	Apache-2.0 OR MIT	program
+inout	0.1.4	MIT OR Apache-2.0	program
+itertools	0.10.5	MIT/Apache-2.0	tests/build
+itertools	0.12.1	MIT OR Apache-2.0	program
+itertools	0.13.0	MIT OR Apache-2.0	tests/build
+itertools	0.14.0	MIT OR Apache-2.0	tests/build
+itertools	0.15.0	MIT OR Apache-2.0	tests/build
+itoa	1.0.18	MIT OR Apache-2.0	program
+js-sys	0.3.107	MIT OR Apache-2.0	program
+k256	0.14.0	Apache-2.0 OR MIT	program
+kaigan	0.5.0	MIT	program
+keccak	0.1.6	Apache-2.0 OR MIT	program
+lazy_static	1.5.1	MIT OR Apache-2.0	program
+libc	0.2.191	MIT OR Apache-2.0	program
+libsecp256k1	0.6.0	Apache-2.0	program
+libsecp256k1	0.7.2	Apache-2.0	tests/build
+libsecp256k1-core	0.2.2	Apache-2.0	program
+libsecp256k1-core	0.3.0	Apache-2.0	tests/build
+libsecp256k1-gen-ecmult	0.2.1	Apache-2.0	tests/build
+libsecp256k1-gen-ecmult	0.3.0	Apache-2.0	tests/build
+libsecp256k1-gen-genmult	0.2.1	Apache-2.0	tests/build
+libsecp256k1-gen-genmult	0.3.0	Apache-2.0	tests/build
+light-poseidon	0.2.0	Apache-2.0	tests/build
+light-poseidon	0.4.1	Apache-2.0	tests/build
+litesvm	0.18.3	Apache-2.0	tests/build
+lock_api	0.4.14	MIT OR Apache-2.0	program
+log	0.4.35	MIT OR Apache-2.0	program
+memchr	2.8.3	Unlicense OR MIT	program
+memoffset	0.9.1	MIT	program
+merlin	3.0.0	MIT	program
+modular-bitfield	0.11.2	MIT/Apache-2.0	program
+modular-bitfield-impl	0.11.2	MIT/Apache-2.0	program
+mpl-core	0.12.1	license file: METAPLEX(TM) NFT OPEN SOURCE LICENSE	program
+mpl-token-metadata	5.1.1	license file: METAPLEX(TM) NFT OPEN SOURCE LICENSE	program
+num-bigint	0.4.8	MIT OR Apache-2.0	program
+num-derive	0.3.3	MIT OR Apache-2.0	program
+num-derive	0.4.2	MIT OR Apache-2.0	program
+num-integer	0.1.47	MIT OR Apache-2.0	program
+num-traits	0.2.19	MIT OR Apache-2.0	program
+num_cpus	1.17.0	MIT OR Apache-2.0	tests/build
+num_enum	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	program
+num_enum_derive	0.7.6	BSD-3-Clause OR MIT OR Apache-2.0	program
+once_cell	1.21.4	MIT OR Apache-2.0	program
+opaque-debug	0.3.1	MIT OR Apache-2.0	program
+pairing	0.23.0	MIT/Apache-2.0	tests/build
+parking_lot	0.12.5	MIT OR Apache-2.0	program
+parking_lot_core	0.9.12	MIT OR Apache-2.0	program
+paste	1.0.15	MIT OR Apache-2.0	tests/build
+pastey	0.2.3	MIT OR Apache-2.0	tests/build
+pbkdf2	0.11.0	MIT OR Apache-2.0	program
+percent-encoding	2.3.2	MIT OR Apache-2.0	program
+pin-project-lite	0.2.17	Apache-2.0 OR MIT	program
+pkcs8	0.11.0	Apache-2.0 OR MIT	program
+polyval	0.6.2	Apache-2.0 OR MIT	program
+ppv-lite86	0.2.21	MIT OR Apache-2.0	program
+primefield	0.14.0	Apache-2.0 OR MIT	program
+primeorder	0.14.0	Apache-2.0 OR MIT	program
+proc-macro-crate	0.1.5	Apache-2.0/MIT	program
+proc-macro-crate	3.5.0	MIT OR Apache-2.0	program
+proc-macro2	1.0.107	MIT OR Apache-2.0	program
+qstring	0.7.2	MIT	program
+qualifier_attr	0.2.2	MIT OR Apache-2.0	tests/build
+quote	1.0.47	MIT OR Apache-2.0	program
+r-efi	5.3.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	tests/build
+r-efi	6.0.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	program
+radium	0.7.0	MIT	tests/build
+rand	0.10.3	MIT OR Apache-2.0	tests/build
+rand	0.7.3	MIT OR Apache-2.0	program
+rand	0.8.8	MIT OR Apache-2.0	program
+rand	0.9.5	MIT OR Apache-2.0	tests/build
+rand_chacha	0.2.2	MIT OR Apache-2.0	program
+rand_chacha	0.3.1	MIT OR Apache-2.0	program
+rand_chacha	0.9.0	MIT OR Apache-2.0	tests/build
+rand_core	0.10.1	MIT OR Apache-2.0	program
+rand_core	0.5.1	MIT OR Apache-2.0	program
+rand_core	0.6.4	MIT OR Apache-2.0	program
+rand_core	0.9.5	MIT OR Apache-2.0	tests/build
+rand_hc	0.2.0	MIT/Apache-2.0	program
+rand_xorshift	0.3.0	MIT OR Apache-2.0	tests/build
+redox_syscall	0.5.18	MIT	program
+rfc6979	0.6.0	Apache-2.0 OR MIT	program
+rmp	0.8.15	MIT	program
+rmp-serde	1.3.1	MIT	program
+rustc-demangle	0.1.28	MIT/Apache-2.0	tests/build
+rustc_version	0.4.1	MIT OR Apache-2.0	tests/build
+rustversion	1.0.23	MIT OR Apache-2.0	program
+scopeguard	1.2.0	MIT OR Apache-2.0	program
+sec1	0.8.1	Apache-2.0 OR MIT	program
+semver	1.0.28	MIT OR Apache-2.0	tests/build
+serde	1.0.229	MIT OR Apache-2.0	program
+serde-big-array	0.5.1	MIT OR Apache-2.0	tests/build
+serde_bytes	0.11.19	MIT OR Apache-2.0	program
+serde_core	1.0.229	MIT OR Apache-2.0	program
+serde_derive	1.0.229	MIT OR Apache-2.0	program
+serde_json	1.0.154	MIT OR Apache-2.0	program
+serde_with	3.25.0	MIT OR Apache-2.0	tests/build
+serde_with_macros	3.25.0	MIT OR Apache-2.0	tests/build
+sha2	0.10.9	MIT OR Apache-2.0	program
+sha2	0.11.1	MIT OR Apache-2.0	program
+sha2	0.9.9	MIT OR Apache-2.0	program
+sha2-const-stable	0.1.0	MIT OR Apache-2.0	program
+sha3	0.10.9	MIT OR Apache-2.0	program
+shlex	2.0.1	MIT OR Apache-2.0	tests/build
+signature	1.6.4	Apache-2.0 OR MIT	tests/build
+signature	2.2.0	Apache-2.0 OR MIT	tests/build
+signature	3.0.0	Apache-2.0 OR MIT	program
+slab	0.4.12	MIT	program
+smallvec	1.16.5	MIT OR Apache-2.0	program
+solana-account	2.2.1	Apache-2.0	program
+solana-account	4.7.0	Apache-2.0	tests/build
+solana-account-info	2.3.0	Apache-2.0	program
+solana-account-info	3.1.1	Apache-2.0	program
+solana-address	1.1.0	Apache-2.0	program
+solana-address	2.8.0	Apache-2.0	program
+solana-address-lookup-table-interface	2.2.2	Apache-2.0	program
+solana-address-lookup-table-interface	3.2.0	Apache-2.0	program
+solana-atomic-u64	2.2.1	Apache-2.0	program
+solana-atomic-u64	3.0.1	Apache-2.0	program
+solana-big-mod-exp	2.2.1	Apache-2.0	program
+solana-big-mod-exp	3.0.0	Apache-2.0	program
+solana-big-mod-exp	4.0.0	Apache-2.0	tests/build
+solana-bincode	2.2.1	Apache-2.0	program
+solana-bincode	3.1.0	Apache-2.0	tests/build
+solana-blake3-hasher	2.2.1	Apache-2.0	program
+solana-blake3-hasher	3.1.0	Apache-2.0	program
+solana-bls-signatures	3.4.0	Apache-2.0	tests/build
+solana-bls12-381-syscall	0.1.1	Apache-2.0	tests/build
+solana-bn254	3.2.1	Apache-2.0	tests/build
+solana-borsh	2.2.1	Apache-2.0	program
+solana-borsh	3.0.2	Apache-2.0	program
+solana-bpf-loader-program	4.3.2	Apache-2.0	tests/build
+solana-builtins	4.3.2	Apache-2.0	tests/build
+solana-builtins-default-costs	4.3.2	Apache-2.0	tests/build
+solana-clock	2.2.3	Apache-2.0	program
+solana-clock	3.2.1	Apache-2.0	program
+solana-clock	4.0.0	Apache-2.0	program
+solana-compute-budget	4.3.2	Apache-2.0	tests/build
+solana-compute-budget-instruction	4.3.2	Apache-2.0	tests/build
+solana-compute-budget-interface	2.2.2	Apache-2.0	tests/build
+solana-compute-budget-interface	3.1.0	Apache-2.0	tests/build
+solana-compute-budget-program	4.3.2	Apache-2.0	tests/build
+solana-cpi	2.2.1	Apache-2.0	program
+solana-cpi	3.1.0	Apache-2.0	program
+solana-curve25519	2.3.13	Apache-2.0	program
+solana-curve25519	4.0.1	Apache-2.0	tests/build
+solana-decode-error	2.3.0	Apache-2.0	program
+solana-define-syscall	2.3.0	Apache-2.0	program
+solana-define-syscall	3.0.0	Apache-2.0	program
+solana-define-syscall	4.0.1	Apache-2.0	program
+solana-define-syscall	5.4.0	Apache-2.0	program
+solana-derivation-path	2.2.1	Apache-2.0	program
+solana-derivation-path	3.0.0	Apache-2.0	tests/build
+solana-ed25519	0.2.4	BSD-3-Clause	tests/build
+solana-epoch-rewards	2.2.1	Apache-2.0	program
+solana-epoch-rewards	3.2.0	Apache-2.0	program
+solana-epoch-schedule	2.2.1	Apache-2.0	program
+solana-epoch-schedule	3.3.0	Apache-2.0	program
+solana-epoch-stake	3.0.1	Apache-2.0	program
+solana-example-mocks	2.2.1	Apache-2.0	program
+solana-example-mocks	3.0.0	Apache-2.0	program
+solana-feature-gate-interface	2.2.2	Apache-2.0	program
+solana-feature-gate-interface	4.0.0	Apache-2.0	tests/build
+solana-fee	4.3.2	Apache-2.0	tests/build
+solana-fee-calculator	2.2.1	Apache-2.0	program
+solana-fee-calculator	3.3.0	Apache-2.0	program
+solana-fee-structure	4.1.0	Apache-2.0	tests/build
+solana-get-sysvar	1.0.0	Apache-2.0	program
+solana-hash	2.3.0	Apache-2.0	program
+solana-hash	3.1.0	Apache-2.0	program
+solana-hash	4.6.0	Apache-2.0	program
+solana-hash-512	1.2.0	Apache-2.0	tests/build
+solana-instruction	2.3.3	Apache-2.0	program
+solana-instruction	3.5.1	Apache-2.0	program
+solana-instruction	4.0.0	Apache-2.0	program
+solana-instruction-error	2.5.0	Apache-2.0	program
+solana-instructions-sysvar	2.2.2	Apache-2.0	program
+solana-instructions-sysvar	3.0.1	Apache-2.0	program
+solana-instructions-sysvar	4.0.0	Apache-2.0	tests/build
+solana-invoke	0.4.0	MIT OR Apache-2.0	program
+solana-keccak-hasher	2.2.1	Apache-2.0	program
+solana-keccak-hasher	3.1.0	Apache-2.0	program
+solana-keypair	2.2.3	Apache-2.0	tests/build
+solana-keypair	3.1.2	Apache-2.0	tests/build
+solana-last-restart-slot	2.2.1	Apache-2.0	program
+solana-last-restart-slot	3.2.0	Apache-2.0	program
+solana-loader-v2-interface	2.2.1	Apache-2.0	program
+solana-loader-v3-interface	3.0.0	Apache-2.0	program
+solana-loader-v3-interface	5.0.0	Apache-2.0	program
+solana-loader-v3-interface	7.0.0	Apache-2.0	tests/build
+solana-loader-v3-interface	8.1.1	Apache-2.0	tests/build
+solana-loader-v4-interface	2.2.1	Apache-2.0	program
+solana-loader-v4-interface	3.1.0	Apache-2.0	tests/build
+solana-message	2.4.0	Apache-2.0	program
+solana-message	3.1.0	Apache-2.0	program
+solana-message	4.6.0	Apache-2.0	tests/build
+solana-msg	2.2.1	Apache-2.0	program
+solana-msg	3.1.0	Apache-2.0	program
+solana-native-token	2.3.0	Apache-2.0	program
+solana-native-token	3.0.0	Apache-2.0	program
+solana-nonce	2.2.1	Apache-2.0	program
+solana-nonce	3.3.0	Apache-2.0	program
+solana-nonce-account	4.3.0	Apache-2.0	tests/build
+solana-nullable	1.4.0	Apache-2.0	tests/build
+solana-packet	4.5.0	Apache-2.0	tests/build
+solana-poseidon	4.0.0	Apache-2.0	tests/build
+solana-precompile-error	3.0.0	Apache-2.0	tests/build
+solana-program	2.3.0	Apache-2.0	program
+solana-program	3.0.0	Apache-2.0	program
+solana-program-entrypoint	2.3.0	Apache-2.0	program
+solana-program-entrypoint	3.1.1	Apache-2.0	program
+solana-program-error	2.2.2	Apache-2.0	program
+solana-program-error	3.0.1	Apache-2.0	program
+solana-program-memory	2.3.1	Apache-2.0	program
+solana-program-memory	3.1.0	Apache-2.0	program
+solana-program-option	2.2.1	Apache-2.0	program
+solana-program-option	3.1.0	Apache-2.0	program
+solana-program-pack	2.2.1	Apache-2.0	program
+solana-program-pack	3.1.0	Apache-2.0	program
+solana-program-runtime	4.3.2	Apache-2.0	tests/build
+solana-pubkey	2.4.0	Apache-2.0	program
+solana-pubkey	3.0.0	Apache-2.0	program
+solana-pubkey	4.4.0	Apache-2.0	program
+solana-rent	2.2.1	Apache-2.0	program
+solana-rent	3.1.0	Apache-2.0	program
+solana-rent	4.4.0	Apache-2.0	tests/build
+solana-runtime-transaction	4.3.2	Apache-2.0	tests/build
+solana-sanitize	2.2.1	Apache-2.0	program
+solana-sanitize	3.0.1	Apache-2.0	program
+solana-sbpf	0.23.0	Apache-2.0	tests/build
+solana-sdk-ids	2.2.1	Apache-2.0	program
+solana-sdk-ids	3.1.0	Apache-2.0	program
+solana-sdk-macro	2.2.1	Apache-2.0	program
+solana-sdk-macro	3.0.1	Apache-2.0	program
+solana-secp256k1-recover	2.2.1	Apache-2.0	program
+solana-secp256k1-recover	3.3.1	Apache-2.0	program
+solana-security-txt	1.1.3	MIT OR Apache-2.0	program
+solana-seed-derivable	2.2.1	Apache-2.0	program
+solana-seed-derivable	3.0.1	Apache-2.0	tests/build
+solana-seed-phrase	2.2.1	Apache-2.0	program
+solana-seed-phrase	3.0.1	Apache-2.0	tests/build
+solana-serde-varint	2.2.2	Apache-2.0	program
+solana-serde-varint	3.0.1	Apache-2.0	program
+solana-serialize-utils	2.2.1	Apache-2.0	program
+solana-serialize-utils	3.1.2	Apache-2.0	program
+solana-sha256-hasher	2.3.0	Apache-2.0	program
+solana-sha256-hasher	3.1.0	Apache-2.0	program
+solana-sha512-hasher	1.0.1	Apache-2.0	tests/build
+solana-short-vec	2.2.1	Apache-2.0	program
+solana-short-vec	3.3.0	Apache-2.0	program
+solana-signature	2.3.0	Apache-2.0	program
+solana-signature	3.5.2	Apache-2.0	tests/build
+solana-signer	2.2.1	Apache-2.0	program
+solana-signer	3.0.1	Apache-2.0	tests/build
+solana-slot-hashes	2.2.1	Apache-2.0	program
+solana-slot-hashes	3.2.0	Apache-2.0	program
+solana-slot-history	2.2.1	Apache-2.0	program
+solana-slot-history	3.2.0	Apache-2.0	program
+solana-stable-layout	2.2.1	Apache-2.0	program
+solana-stable-layout	3.0.1	Apache-2.0	program
+solana-stake-history	1.1.0	Apache-2.0	tests/build
+solana-stake-interface	1.2.1	Apache-2.0	program
+solana-svm-callback	4.3.2	Apache-2.0	tests/build
+solana-svm-feature-set	4.3.2	Apache-2.0	tests/build
+solana-svm-log-collector	4.3.2	Apache-2.0	tests/build
+solana-svm-measure	4.3.2	Apache-2.0	tests/build
+solana-svm-timings	4.3.2	Apache-2.0	tests/build
+solana-svm-transaction	5.0.0	Apache-2.0	tests/build
+solana-svm-type-overrides	4.3.2	Apache-2.0	tests/build
+solana-syscalls	4.3.2	Apache-2.0	tests/build
+solana-system-interface	1.0.0	Apache-2.0	program
+solana-system-interface	2.0.0	Apache-2.0	program
+solana-system-interface	3.3.0	Apache-2.0	tests/build
+solana-system-program	4.3.2	Apache-2.0	tests/build
+solana-sysvar	2.3.0	Apache-2.0	program
+solana-sysvar	3.1.1	Apache-2.0	program
+solana-sysvar	4.2.0	Apache-2.0	tests/build
+solana-sysvar-id	2.2.1	Apache-2.0	program
+solana-sysvar-id	3.1.0	Apache-2.0	program
+solana-transaction	2.2.3	Apache-2.0	tests/build
+solana-transaction	4.3.0	Apache-2.0	tests/build
+solana-transaction-context	4.3.2	Apache-2.0	tests/build
+solana-transaction-error	2.2.1	Apache-2.0	program
+solana-transaction-error	3.4.0	Apache-2.0	program
+solana-vote-interface	2.2.6	Apache-2.0	program
+solana-vote-interface	6.1.0	Apache-2.0	tests/build
+solana-vote-program	4.3.2	Apache-2.0	tests/build
+solana-wincode-varint	1.1.0	Apache-2.0	tests/build
+solana-zk-elgamal-proof-interface	0.1.3	Apache-2.0	tests/build
+solana-zk-elgamal-proof-program	4.3.2	Apache-2.0	tests/build
+solana-zk-sdk	2.3.13	Apache-2.0	program
+solana-zk-sdk	7.0.1	Apache-2.0	tests/build
+solana-zk-sdk-pod	0.1.2	Apache-2.0	tests/build
+solana-zk-token-proof-program	4.3.2	Apache-2.0	tests/build
+spki	0.8.1	Apache-2.0 OR MIT	program
+spl-associated-token-account	7.0.0	Apache-2.0	program
+spl-associated-token-account-client	2.0.0	Apache-2.0	program
+spl-discriminator	0.4.1	Apache-2.0	program
+spl-discriminator-derive	0.2.0	Apache-2.0	program
+spl-discriminator-syn	0.2.1	Apache-2.0	program
+spl-elgamal-registry	0.2.0	Apache-2.0	program
+spl-memo	6.0.0	Apache-2.0	program
+spl-pod	0.5.1	Apache-2.0	program
+spl-program-error	0.7.0	Apache-2.0	program
+spl-program-error-derive	0.5.0	Apache-2.0	program
+spl-tlv-account-resolution	0.10.0	Apache-2.0	program
+spl-token	8.0.0	Apache-2.0	program
+spl-token-2022	8.0.1	Apache-2.0	program
+spl-token-confidential-transfer-ciphertext-arithmetic	0.3.1	Apache-2.0	program
+spl-token-confidential-transfer-proof-extraction	0.3.0	Apache-2.0	program
+spl-token-confidential-transfer-proof-generation	0.4.1	Apache-2.0	program
+spl-token-group-interface	0.6.0	Apache-2.0	program
+spl-token-metadata-interface	0.7.0	Apache-2.0	program
+spl-transfer-hook-interface	0.10.0	Apache-2.0	program
+spl-type-length-value	0.8.0	Apache-2.0	program
+static_assertions	1.1.0	MIT OR Apache-2.0	program
+strsim	0.11.1	MIT	tests/build
+subtle	2.6.1	BSD-3-Clause	program
+syn	1.0.109	MIT OR Apache-2.0	program
+syn	2.0.119	MIT OR Apache-2.0	program
+syn	3.0.9	MIT OR Apache-2.0	program
+tap	1.0.1	MIT	tests/build
+thiserror	1.0.69	MIT OR Apache-2.0	program
+thiserror	2.0.21	MIT OR Apache-2.0	program
+thiserror-impl	1.0.69	MIT OR Apache-2.0	program
+thiserror-impl	2.0.21	MIT OR Apache-2.0	program
+threadpool	1.8.1	MIT/Apache-2.0	tests/build
+toml	0.5.11	MIT/Apache-2.0	program
+toml_datetime	1.1.3+spec-1.1.0	MIT OR Apache-2.0	program
+toml_edit	0.25.19+spec-1.1.0	MIT OR Apache-2.0	program
+toml_parser	1.1.5+spec-1.1.0	MIT OR Apache-2.0	program
+typenum	1.20.1	MIT OR Apache-2.0	program
+unicode-ident	1.0.27	(MIT OR Apache-2.0) AND Unicode-3.0	program
+unicode-segmentation	1.13.3	MIT OR Apache-2.0	program
+universal-hash	0.5.1	MIT OR Apache-2.0	program
+unreachable	1.0.0	MIT / Apache-2.0	tests/build
+uriparse	0.6.4	MIT	program
+version_check	0.9.5	MIT/Apache-2.0	tests/build
+void	1.0.2	MIT	tests/build
+wasi	0.11.1+wasi-snapshot-preview1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	program
+wasi	0.9.0+wasi-snapshot-preview1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	program
+wasip2	1.0.4+wasi-0.2.12	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	tests/build
+wasm-bindgen	0.2.130	MIT OR Apache-2.0	program
+wasm-bindgen-macro	0.2.130	MIT OR Apache-2.0	program
+wasm-bindgen-macro-support	0.2.130	MIT OR Apache-2.0	program
+wasm-bindgen-shared	0.2.130	MIT OR Apache-2.0	program
+web-sys	0.3.107	MIT OR Apache-2.0	program
+winapi	0.3.9	MIT/Apache-2.0	tests/build
+winapi-i686-pc-windows-gnu	0.4.0	MIT/Apache-2.0	tests/build
+winapi-x86_64-pc-windows-gnu	0.4.0	MIT/Apache-2.0	tests/build
+wincode	0.6.3	Apache-2.0	tests/build
+wincode-derive	0.5.1	Apache-2.0	tests/build
+windows-link	0.2.1	MIT OR Apache-2.0	program
+winnow	1.0.5	MIT	program
+wit-bindgen	0.57.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	tests/build
+wnaf	0.14.1	Apache-2.0 OR MIT	program
+wyz	0.5.1	MIT	tests/build
+zerocopy	0.8.63	BSD-2-Clause OR Apache-2.0 OR MIT	program
+zerocopy-derive	0.8.63	BSD-2-Clause OR Apache-2.0 OR MIT	program
+zeroize	1.9.1	Apache-2.0 OR MIT	program
+zeroize_derive	1.5.0	Apache-2.0 OR MIT	program
+zmij	1.0.23	MIT	program

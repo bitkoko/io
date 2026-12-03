@@ -1,0 +1,91 @@
+{
+  "cluster": "localnet",
+  "round": 1,
+  "rpc": "http://127.0.0.1:8899",
+  "genesisHash": "H8FFEhBpAkWh82TiE7J9pVKwGcGCmjnsic86WgAbaN9b",
+  "programId": "QZX5VuCSnd5pxxkqWdz3E9C1no1YaLkTH1qNzzEE5hb",
+  "binAsset": "HgAmNVy9mMTAFfBg7bVi33u1E5PCxdMZHUSJooRjMQNv",
+  "mint": "EUueN7FTsKgM2Hs8UALBoGxQu8pSYUT2gM8xa6Jvaiy2",
+  "alice": "8JFBeJqD5VN5u6TAVQEn65BVPnwuVZtYkyKRJ3fcmpV9",
+  "bob": "AFEDvahf6YsAWgJbHMmeVN4EiGtTQ1jUeUjRjdkRAv7U",
+  "races": {
+    "Race A, the same Core intake twice": [
+      {
+        "label": "alice retires dup (1)",
+        "signature": "r6exSQNa2kFp4Kbe6FiUhrGtrKocYYaJkv3qT3ebWGKuPdc5zkXnnWy2rBLEBfZnxU3k7s7ad58WfBpeiWjKvB5",
+        "slot": 30,
+        "ok": true,
+        "error": null
+      },
+      {
+        "label": "alice retires dup (2)",
+        "signature": "2wE65dCdM5Xzpb3x6YL2eqs8J1WsCq16KxArchi83sPxJsfMzsc1yxDLrJ9Kaab6YudbW5ff3H7of2kxaXAD4NZ1",
+        "slot": 30,
+        "ok": false,
+        "error": "{\"InstructionError\":[1,{\"Custom\":0}]} (Allocate: account Address { address: 3yQqRMhsiXRNm5MJ8spKSm6W1yEyJP17kd8nqeBmq1fQ, base: None } already in use)"
+      }
+    ],
+    "Race B, three intakes of 4 with 9 left": [
+      {
+        "label": "bob retires a Core asset",
+        "signature": "48c4uMyc84tP13u68ytot4TKhUm29z2dTmnv3M2B4g2a1ctgF6pXKX2F35Dqd4duEoNBZqbBW43iHcjU9BMC1qtA",
+        "slot": 31,
+        "ok": true,
+        "error": null
+      },
+      {
+        "label": "alice retires an NFT",
+        "signature": "2wxHS61GgR4cFeyVGyN5uqY7LApgAgB6x6j8Xhzn1B6odT5cDsNXk9pUHMCeBC7LLYikE4s3YtqTg4nuLwVbnrso",
+        "slot": 31,
+        "ok": true,
+        "error": null
+      },
+      {
+        "label": "bob retires SPL tokens",
+        "signature": "4StmRxdSNih8d9HCzbMZnm2rVjKC7W8cxkdbzmCY1j4gmHGYvf7mPoVVB39MCQPEbVYeRaYJqVfiQ3tYeaAbMMxh",
+        "slot": 31,
+        "ok": false,
+        "error": "BudgetExhausted"
+      }
+    ],
+    "Race C, the last unit against the close": [
+      {
+        "label": "alice retires the last asset",
+        "signature": "2YAqHQ8dPds58Hq4tctgTEJntfksrXrGGJJpoyVdhYPCVH1awLPpBDvF7nLYf5ycF9t1MtegJfGLH34eLjU1cD5K",
+        "slot": 32,
+        "ok": false,
+        "error": "CampaignNotActive"
+      },
+      {
+        "label": "admin closes the campaign",
+        "signature": "3fGWs5Ezrmo4atLZCZnW9hajYtaitKXCRWCiAxbEhbgUibEnuFQvGbCS1NrZyqGUhX4uN4zqcyiP5SQtq97dSuNJ",
+        "slot": 32,
+        "ok": true,
+        "error": null
+      }
+    ],
+    "Race D, two redemptions by one holder": [
+      {
+        "label": "alice redeems to herself",
+        "signature": "3BKckxmNq91LMFzorUsotkHM1LQVkFSMv6QHL2KtoAX7kU3fTCM3PPoQ9r7aWFaHCQczVKAACCEsiqxEdhjTVTYX",
+        "slot": 34,
+        "ok": true,
+        "error": null
+      },
+      {
+        "label": "alice redeems to bob",
+        "signature": "2J5KcHZDT955nm9REQkY725CjJUEu99wBMLA8tBEacxKYcPysKCmibh6U7kmyKB6WsnV7hUm7W6qVMV8bu4xAJNf",
+        "slot": 34,
+        "ok": false,
+        "error": "{\"InstructionError\":[1,{\"Custom\":0}]} (Allocate: account Address { address: ExjzxtLQgAzBYzDJofAVQnANcVGKa3YrX7bSKwxPmEwY, base: None } already in use)"
+      }
+    ]
+  },
+  "sameSlot": {
+    "Race A, the same Core intake twice": true,
+    "Race B, three intakes of 4 with 9 left": true,
+    "Race C, the last unit against the close": true,
+    "Race D, two redemptions by one holder": true
+  },
+  "passed": true
+}

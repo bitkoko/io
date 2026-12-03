@@ -1,0 +1,21 @@
+{
+  "label": "mint-mngo",
+  "address": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+  "fetchedFrom": "https://api.mainnet-beta.solana.com",
+  "slot": 467721085,
+  "fetchedAt": "2026-11-10T12:30:16.520Z",
+  "summary": {
+    "program": "SPL Token",
+    "supply": "1057240669635355",
+    "decimals": 6,
+    "mintAuthority": null,
+    "freezeAuthority": null
+  },
+  "account": {
+    "address": "MangoCzJ36AjZyKwVj3VnYU4GTonjfVEnJmvvWaxLac",
+    "owner": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "lamports": 3101502685,
+    "executable": false,
+    "data": "AAAAAAtrwmw9oIkyCiWWCwghgfcii0hdoI/YwMv3ysQDw2RnG0OOBo7BAwAGAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+  }
+}

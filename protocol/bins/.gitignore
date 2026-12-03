@@ -1,0 +1,8 @@
+target/
+test-ledger/
+.anchor/
+# Third-party program binaries are fetched and hash-checked by scripts/fetch-fixtures.sh.
+fixtures/*.so
+# Trident fuzzing output (metrics, dashboards, crash artifacts).
+trident-tests/.fuzz-artifacts/
+trident-tests/fuzzing/
