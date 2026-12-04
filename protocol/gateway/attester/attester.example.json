@@ -1,0 +1,16 @@
+{
+  "listen": { "host": "127.0.0.1", "port": 8787 },
+  "keyFile": "attester-key.json",
+  "dataDir": "attester-data",
+  "ethereum": {
+    "chainId": "31337",
+    "primaryRpc": "http://127.0.0.1:8545",
+    "secondaryRpc": "http://127.0.0.1:8545"
+  },
+  "gateway": {
+    "programId": "DWTwJNJjRdnKXsWmjmYAS764GynVJssWq97WrCXkAiAf",
+    "genesisHash": "<the cluster's genesis hash, from getGenesisHash>"
+  },
+  "sources": [{ "contract": "0x<a reviewed contract>", "standard": "ERC-721", "fromBlock": "0" }],
+  "maxInFlight": 16
+}

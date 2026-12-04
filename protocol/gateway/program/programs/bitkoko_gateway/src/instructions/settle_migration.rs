@@ -42,8 +42,9 @@ pub fn handler(ctx: Context<SettleMigration>) -> Result<()> {
     );
     // About the state after the window, counted from the close and from any resume. A retirement sent through the
     // retirement router carries a deadline shorter than the window, so by then it has landed or can never land (§3).
+    // The block's time must also have come on Solana: a signature over a later one would settle inside the window.
     let cutoff = route.closed_at.max(route.resumed_at) + config.claim_window;
-    require!(statement.block_timestamp as i64 >= cutoff, GatewayError::StatementBeforeCutoff);
+    require!(statement.block_time(Clock::get()?.unix_timestamp)? >= cutoff, GatewayError::StatementBeforeCutoff);
     require!(statement.quantity <= ledger.claimed, GatewayError::UnclaimedBalance);
 
     let (route_key, retirement, claimed) = (route.key(), ledger.retirement_address, ledger.claimed);

@@ -1928,6 +1928,21 @@ export type BitkokoGateway = {
       "code": 6040,
       "name": "unclaimedBalance",
       "msg": "The retirement address holds more than was claimed: claim it (anyone can, for its recipient) before settling"
+    },
+    {
+      "code": 6041,
+      "name": "statementExpired",
+      "msg": "The statement is about a block more than six hours old: ask the attesters for a new one"
+    },
+    {
+      "code": 6042,
+      "name": "statementFromFuture",
+      "msg": "The statement is about a block Solana's clock has not reached"
+    },
+    {
+      "code": 6043,
+      "name": "mainnetThresholdTooLow",
+      "msg": "On mainnet at least two attesters must sign each statement"
     }
   ],
   "types": [
@@ -2090,7 +2105,8 @@ export type BitkokoGateway = {
           {
             "name": "releaseDelay",
             "docs": [
-              "Seconds a release waits before it takes effect (§7). Kept here for amendment A4; no M2 instruction reads it."
+              "Seconds a release of a remote offer would wait before it takes effect (§7). For amendment A5, which is not built:",
+              "no instruction reads it, and it protects no migration."
             ],
             "type": "i64"
           },

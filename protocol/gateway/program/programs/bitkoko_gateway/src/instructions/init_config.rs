@@ -35,7 +35,7 @@ pub struct InitConfig<'info> {
 pub fn handler(ctx: Context<InitConfig>, args: InitConfigArgs) -> Result<()> {
     require_keys_neq!(args.admin, Pubkey::default(), GatewayError::NotAdmin);
     require_keys_neq!(args.admin, ctx.accounts.authority.key(), GatewayError::AdminIsUpgradeAuthority);
-    validate_attesters(&args.attesters, args.threshold)?;
+    validate_attesters(&args.attesters, args.threshold, &args.genesis_hash)?;
     require!(args.release_delay >= 0, GatewayError::BadReleaseDelay);
     require!(args.claim_window >= 0, GatewayError::ClaimWindowTooShort);
     if args.genesis_hash == MAINNET_GENESIS.to_bytes() {

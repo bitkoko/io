@@ -67,6 +67,9 @@ sends. The Bin's outstanding supply never changes, and every share outside the e
 
 ## Limits
 
+A Bin's permanent-lock rule ([BITKOKO-BINS-PROTOCOL.md](BITKOKO-BINS-PROTOCOL.md) §4.6) holds for shares too: one share that can
+never come back keeps the artwork in the vault for good.
+
 - **A burned share strands its k tokens,** and so do tokens sent straight to the escrow. The Bin can then not be
   redeemed: this is the holdout case, the same as tokens sent to a dead address. The app says so when shares are set up
   and when one is taken. The owner accepted this for the experiment on 2026-12-03. A cure would be the D2 exit

@@ -3,6 +3,7 @@
 use anchor_lang::prelude::*;
 
 use crate::encoding::{STANDARD_ERC1155, STANDARD_ERC721};
+use crate::error::GatewayError;
 use crate::MAX_ATTESTERS;
 
 /// One per deployment: who administers it, which cluster it is on, and who attests Ethereum facts.
@@ -19,7 +20,8 @@ pub struct Config {
     pub threshold: u8,
     /// Changes whenever the attesters change, so a statement recorded under a replaced set can no longer be used.
     pub attester_epoch: u32,
-    /// Seconds a release waits before it takes effect (§7). Kept here for amendment A4; no M2 instruction reads it.
+    /// Seconds a release of a remote offer would wait before it takes effect (§7). For amendment A5, which is not built:
+    /// no instruction reads it, and it protects no migration.
     pub release_delay: i64,
     /// Seconds claims stay open after a route closes (and after any resume from a pause) before it can be sealed
     /// (§8). At least `MIN_MAINNET_CLAIM_WINDOW` on mainnet.
@@ -143,4 +145,16 @@ pub struct RecordedStatement {
     /// The attester set it was recorded under (`Config::attester_epoch`).
     pub attester_epoch: u32,
     pub bump: u8,
+}
+
+impl RecordedStatement {
+    /// The statement's block time, once Solana's clock has reached it. Attesters only sign about finalized blocks, so a
+    /// later time is never a true one; accepted, it would settle a migration before its claim window had passed (§8) and
+    /// outlive `MAX_STATEMENT_AGE` (Grok's audit of 14fd3f1, M-2).
+    pub fn block_time(&self, now: i64) -> Result<i64> {
+        match i64::try_from(self.block_timestamp) {
+            Ok(time) if time <= now => Ok(time),
+            _ => err!(GatewayError::StatementFromFuture),
+        }
+    }
 }

@@ -1,0 +1,37 @@
+{
+  "name": "bitkoko-protocols",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "The Bitkoko Gateway's attester service. The Solana programs and the Ethereum router build on their own; see README.md.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "attester": "npm run -s attester:bundle && node dist-attester/attester.mjs",
+    "attester:bundle": "esbuild protocol/gateway/attester/main.ts --bundle --platform=node --target=node22 --format=esm --log-level=warning --outfile=dist-attester/attester.mjs \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@solana/web3.js": "1.99.0",
+    "viem": "2.56.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.16.5",
+    "esbuild": "0.25.12",
+    "typescript": "5.8.3",
+    "vite": "6.4.6",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "viem": {
+      "ws": "8.23.1"
+    },
+    "jayson": {
+      "uuid": "11.1.1",
+      "stream-json": "3.9.0"
+    }
+  }
+}

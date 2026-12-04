@@ -14,8 +14,8 @@ pub struct SetAttesters<'info> {
 }
 
 pub fn handler(ctx: Context<SetAttesters>, attesters: Vec<[u8; 32]>, threshold: u8) -> Result<()> {
-    validate_attesters(&attesters, threshold)?;
     let config = &mut ctx.accounts.config;
+    validate_attesters(&attesters, threshold, &config.genesis_hash)?;
     config.attesters = attesters;
     config.threshold = threshold;
     config.attester_epoch = config.attester_epoch.checked_add(1).ok_or(error!(GatewayError::BadAttesterSet))?;

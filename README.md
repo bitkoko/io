@@ -4,13 +4,16 @@ The on-chain programs and contracts behind [bitkoko.io](https://bitkoko.io): NFT
 the Bins retire-and-redeem pilot, and Bin shares.
 
 > **Status.** An experiment, on devnet and Sepolia only. Nothing is deployed on mainnet, and the programs have **not**
-> been independently audited. Do not use them with assets of value.
+> been independently audited. An AI model (Grok) has reviewed them; what its audit of this repository found in the
+> Gateway, and how it was fixed, is in [`docs/GATEWAY-SPEC.md`](docs/GATEWAY-SPEC.md) §20. Do not use them with assets of
+> value.
 
 ## What is here
 
 | Part | Path | What it does |
 |---|---|---|
 | **Gateway** (Solana) | [`protocol/gateway/program`](protocol/gateway/program) | Mints an official, locked Metaplex Core successor for an Ethereum NFT once enough independent attesters confirm the original was retired. Spec: [`docs/GATEWAY-SPEC.md`](docs/GATEWAY-SPEC.md). |
+| **Attester service** (TypeScript) | [`protocol/gateway/attester`](protocol/gateway/attester), [`src/migration`](src/migration) | One attester: reads Ethereum through two providers, and signs that a retirement address holds an original only when both agree on a finalized block. The Gateway needs a threshold of them, and at least two on mainnet. Rules: [`docs/GATEWAY-SPEC.md`](docs/GATEWAY-SPEC.md) §4. |
 | **Retirement router** (Ethereum) | [`protocol/gateway/eth`](protocol/gateway/eth) | Forwards an original to its retirement address, or reverts after a deadline, so a late transfer cannot land after its migration was settled. |
 | **Bins** (Solana) | [`protocol/bins/programs/bitkoko_bins`](protocol/bins/programs/bitkoko_bins) | Vaults one artwork per Bin. People retire eligible unwanted assets under a disclosed offer for a reward token; whoever gathers every token still outstanding redeems the artwork. Spec: [`docs/BITKOKO-BINS-PROTOCOL.md`](docs/BITKOKO-BINS-PROTOCOL.md). |
 | **Fraction keeper** (Solana) | [`protocol/bins/programs/bitkoko_fractions`](protocol/bins/programs/bitkoko_fractions) | Swaps a Bin's reward tokens for share NFTs and back through an MPL-Hybrid escrow no person controls. Spec: [`docs/FRACTION-KEEPER.md`](docs/FRACTION-KEEPER.md). |
@@ -29,7 +32,7 @@ takes now. Rebuild one, then compare its hash with the deployed program's:
 
 | Program | Devnet address | Verifiable build (sha256) |
 |---|---|---|
-| Gateway | `DWTwJNJjRdnKXsWmjmYAS764GynVJssWq97WrCXkAiAf` | `578695c1a4abff4dd8247947f2e2a3f170e735764e344febcec2d8d8e3a686c6` |
+| Gateway | `DWTwJNJjRdnKXsWmjmYAS764GynVJssWq97WrCXkAiAf` | `81b28b3bd11c152a7a95f9f87947fac6545395edf2d382b7416a20be9846395d` |
 | Bins | `FE3CNRov5qb3CjRWmAASJgRbaxdVUhd6a2XY8ZK2hoVN` | `e0b879d875afee12817c21566d3fa4cb691dcbbdae597a2ca2976562a490b70b` |
 | Fraction keeper | `BmP7Lh49c3EQE41A3nDgvbrUXEV4ZT8zTCygVn6T8sSi` | `91d5bb883ef67978f1542a8399b3d5b1fdd09f034011d85bf5bc3d7b51b006b5` |
 
@@ -50,14 +53,16 @@ The two hashes must match. The retirement router is deployed on Sepolia at
   `cargo +1.98.1 test -p bitkoko_fractions`.
 - **Gateway:** see [`protocol/gateway/program/README.md`](protocol/gateway/program/README.md):
   `cargo test -p bitkoko_gateway`.
+- **Attester service,** with Node 22.12 or later, from the repository root: `npm ci`, then `npm test` and
+  `npm run typecheck`. Running one: [`protocol/gateway/attester/README.md`](protocol/gateway/attester/README.md).
 - **Ethereum:** `cd protocol/gateway/eth && forge install OpenZeppelin/openzeppelin-contracts && forge build`
   (OpenZeppelin is used only by the test token contracts).
 
 ## Not in this repository
 
-The bitkoko.io web app, the Gateway's TypeScript client, the attester service and the Gateway's end-to-end test bed
-share code with the web app and are not published here, and neither are the working plan and the review records. Some
-specs name them.
+The bitkoko.io web app, the Gateway's TypeScript client and the Gateway's end-to-end test bed share code with the web app
+and are not published here, and neither are the working plan and the review records. Some specs name them. The files in
+`src/` are the part of the app's code the attester service runs, unchanged, with its tests.
 
 ## Security and license
 

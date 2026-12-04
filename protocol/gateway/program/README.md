@@ -31,13 +31,15 @@ not part of this repository.
 
 | Instruction | Who | What |
 |---|---|---|
-| `init_config` | the upgrade authority, once | admin, genesis hash, attesters, threshold, claim window (≥ 7 days on mainnet) |
-| `set_attesters` | admin | replaces the attesters; statements recorded before can no longer be used |
+| `init_config` | the upgrade authority, once | admin, genesis hash, attesters, threshold (≥ 2 on mainnet), claim window (≥ 7 days on mainnet) |
+| `set_attesters` | admin | replaces the attesters (threshold ≥ 2 on mainnet); a statement recorded before is used only if the new set records it again |
 | `add_source` | admin | a reviewed source contract and its kind |
 | `register_route` | the creator (Ethereum signature) and their Solana wallet; the admin too unless the source is creator-encoded | opens a route into a collection created in the same transaction |
 | `add_metadata_set` | the route's metadata authority | an append-only set of approved successor metadata |
 | `set_route_paused` | admin | pauses or resumes a route's claims; resuming restarts a closed route's claim window |
 | `close_route` | the route's collection authority (the creator's Solana wallet) | no new retirements; claims stay open for the claim window |
-| `seal_route` | anyone, after the claim window | the route hands its collection to the sealed key; no claims afterwards |
+| `reserve_migration` | anyone, while the route is open | registers a migration before its original is retired: its ledger, and its metadata checked |
+| `settle_migration` | anyone, after the claim window | closes a registered migration that has nothing left to claim, on a statement about a block after the window |
+| `seal_route` | anyone, after the claim window, with every registered migration settled | the route hands its collection to the sealed key; no claims afterwards |
 | `record_statement` | anyone, with a threshold of attester signatures | records a balance statement, once per attester epoch |
-| `claim_migration` | anyone | mints successors to the recipient the retirement named |
+| `claim_migration` | anyone | mints successors to the recipient the retirement named, on a statement about a block at most six hours old |

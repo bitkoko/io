@@ -1922,6 +1922,21 @@
       "code": 6040,
       "name": "UnclaimedBalance",
       "msg": "The retirement address holds more than was claimed: claim it (anyone can, for its recipient) before settling"
+    },
+    {
+      "code": 6041,
+      "name": "StatementExpired",
+      "msg": "The statement is about a block more than six hours old: ask the attesters for a new one"
+    },
+    {
+      "code": 6042,
+      "name": "StatementFromFuture",
+      "msg": "The statement is about a block Solana's clock has not reached"
+    },
+    {
+      "code": 6043,
+      "name": "MainnetThresholdTooLow",
+      "msg": "On mainnet at least two attesters must sign each statement"
     }
   ],
   "types": [
@@ -2084,7 +2099,8 @@
           {
             "name": "release_delay",
             "docs": [
-              "Seconds a release waits before it takes effect (§7). Kept here for amendment A4; no M2 instruction reads it."
+              "Seconds a release of a remote offer would wait before it takes effect (§7). For amendment A5, which is not built:",
+              "no instruction reads it, and it protects no migration."
             ],
             "type": "i64"
           },

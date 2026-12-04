@@ -84,4 +84,10 @@ pub enum GatewayError {
     StatementBeforeCutoff,
     #[msg("The retirement address holds more than was claimed: claim it (anyone can, for its recipient) before settling")]
     UnclaimedBalance,
+    #[msg("The statement is about a block more than six hours old: ask the attesters for a new one")]
+    StatementExpired,
+    #[msg("The statement is about a block Solana's clock has not reached")]
+    StatementFromFuture,
+    #[msg("On mainnet at least two attesters must sign each statement")]
+    MainnetThresholdTooLow,
 }

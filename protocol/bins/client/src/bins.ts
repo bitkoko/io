@@ -745,10 +745,22 @@ export class BinsClient {
   }
 
   /**
+   * Refuses to send the Bin anywhere but a wallet. The program refuses this deployment's own addresses and the programs it
+   * calls (§4.6); any other program, token account or mint would take the Bin and could not move it on (Grok's audit of
+   * 14fd3f1, L-3). A wallet, a multisig's vault included, is the system program's and holds no data, or has no account yet.
+   */
+  private async requireWallet(address: PublicKey, role: string): Promise<void> {
+    const account = await this.connection.getAccountInfo(address, "confirmed");
+    if (account === null || (!account.executable && account.data.length === 0 && account.owner.equals(SystemProgram.programId))) return;
+    throw new Error(`${role} ${address.toBase58()} is ${account.executable ? "a program" : "an account a program owns"}, not a wallet: the artwork could never be moved out of it again`);
+  }
+
+  /**
    * §3. `recovery` receives the Bin if no token is ever outstanding again (§4.5, §4.9); it is
    * fixed here and disclosed in `BinActivated`. The depositor, the admin, unless another is named.
    */
   async activateIx(admin: PublicKey, cost: number, termsHash: number[], closeAfter: number, recovery: PublicKey = admin): Promise<TransactionInstruction> {
+    await this.requireWallet(recovery, "the recovery recipient");
     return (await this.methods())
       .activateBin(new BN(cost), termsHash, new BN(closeAfter), recovery)
       .accountsStrict({
@@ -1087,9 +1099,10 @@ export class BinsClient {
 
   /**
    * §4.6. Burns every outstanding token, but never more than `maxTokensToBurn`: pass the "tokens
-   * required now" the redeemer approved (`redemptionQuote`).
+   * required now" the redeemer approved (`redemptionQuote`). `recipient` must be a wallet.
    */
   async redeemIx(redeemer: PublicKey, recipient: PublicKey, maxTokensToBurn: bigint): Promise<TransactionInstruction> {
+    await this.requireWallet(recipient, "the recipient");
     return (await this.methods())
       .redeemBin(new BN(maxTokensToBurn.toString()))
       .accountsStrict({

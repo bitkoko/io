@@ -60,6 +60,7 @@ import {
   BinAddresses,
   BinsClient,
   MAINNET_GENESIS_HASH,
+  MPL_CORE_PROGRAM_ID,
   PROGRAM_ID,
   TOKEN_METADATA_PROGRAM_ID,
   sendIxs,
@@ -294,6 +295,18 @@ async function run() {
   const terms = Array.from(sha256(new TextEncoder().encode(TERMS)));
   const now = (await connection.getBlockTime(await connection.getSlot("confirmed"))) ?? fail("no block time");
   record("init_config", await bins.initConfig(upgrader, admin.publicKey));
+  // The Bin only ever goes to a wallet: a program, a mint or a token account could not move it on (L-3).
+  for (const [what, address] of [
+    ["a program", MPL_CORE_PROGRAM_ID],
+    ["another program", TOKEN_METADATA_PROGRAM_ID],
+    ["a mint", rewardMint.publicKey],
+    ["a token account", at.reserve(rewardMint.publicKey)],
+  ] as const) {
+    const refusal = await bins.activateIx(admin.publicKey, COST, terms, now + 3_600, address).then(() => null, (e: Error) => e.message);
+    if (!refusal?.includes("not a wallet")) fail(`activating with ${what} as the recovery recipient was not refused: ${refusal}`);
+    const redeem = await bins.redeemIx(alice.publicKey, address, 1n).then(() => null, (e: Error) => e.message);
+    if (!redeem?.includes("not a wallet")) fail(`redeeming to ${what} was not refused: ${redeem}`);
+  }
   record("activate_bin", await bins.activate(admin, COST, terms, now + 3_600));
   record(
     "fund alice",

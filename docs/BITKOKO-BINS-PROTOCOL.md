@@ -281,10 +281,26 @@ marks the Bin `redeemed` and closes the campaign if it was still active. Any fai
 both the burn and the delivery. Works while intake is paused. No admin can substitute another
 artwork or change the cost.
 
-Tokens stay freely transferable. A holder who will not sell or loses a key, or tokens sent to any
-address other than the reserve that cannot send them on, can make redemption impossible. v0 has
-no buyout or rescue (D2; proposal in [BINS-D2-HOLDOUT-EXIT.md](BINS-D2-HOLDOUT-EXIT.md)). State
-this before distribution.
+The program refuses those addresses and no others, so any other program, mint or token account would
+take the Bin and keep it. The client refuses every recipient that is not a wallet, here and for the
+recovery recipient at activation: an account that exists must belong to the system program and hold
+no data (a multisig's vault does). Someone who calls the program without the client can still send
+their own redeemed Bin to such an address.
+
+**The permanent-lock rule.** Tokens stay freely transferable, and redemption takes every one that is
+outstanding. So the artwork stays in the vault for good if even one outstanding token can never be
+brought to the redeemer:
+
+- its holder will not part with it, at any price;
+- its key is lost;
+- it sits at an address, other than the reserve, that cannot send it on;
+- it is behind a share that was burned, or that its holder froze for good
+  ([FRACTION-KEEPER.md](FRACTION-KEEPER.md), Limits).
+
+No instruction gets around that, for anyone, the admin included; v0 has no buyout or rescue (D2; proposal
+in [BINS-D2-HOLDOUT-EXIT.md](BINS-D2-HOLDOUT-EXIT.md)). A token is therefore a chance to redeem, not a
+claim that the artwork will be redeemed, and not title to it. The terms of every campaign must state
+this rule before any token is distributed, and so must every page that says the artwork can be redeemed.
 
 ### 4.7 `retire_metadata_nft_and_reward()` (A1)
 

@@ -19,3 +19,10 @@ protocol/gateway/eth/vendor/
 !.env.example
 
 .DS_Store
+
+# The attester service: its bundle, configuration, key and logs
+dist-attester/
+attester-data/
+attester.json
+attester-key.json
+*.local.json

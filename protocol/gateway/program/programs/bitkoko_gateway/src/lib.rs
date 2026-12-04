@@ -4,8 +4,8 @@
 //! A holder sends an Ethereum token to a retirement address that commits to this deployment, a route and a Solana
 //! recipient. A threshold of attesters signs the address's balance at a finalized block. The Gateway checks the
 //! signatures, the address, the approved metadata and its ledger, then mints locked Core successors into the
-//! route's collection as its Update Delegate. It has no instruction that changes a collection or a successor
-//! after creation (§5).
+//! route's collection, whose update authority is the route itself until it is sealed (§8). It has no instruction that
+//! changes a successor after creation (§5).
 
 use anchor_lang::prelude::*;
 
@@ -39,6 +39,12 @@ pub const SEALED_AUTHORITY: Pubkey = pubkey!("6aGDizjvzL3tU286NaHCpBxfoDUzTgmB4m
 pub const MAINNET_GENESIS: Pubkey = pubkey!("5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d");
 /// Seven days: after a route closes, how long claims stay open on mainnet at the least (§8, the claim window).
 pub const MIN_MAINNET_CLAIM_WINDOW: i64 = 7 * 24 * 60 * 60;
+/// On mainnet no single attester can prove a retirement: at least two must sign each statement (§9).
+pub const MIN_MAINNET_THRESHOLD: u8 = 2;
+/// Six hours: how old a statement's block may be, by Solana's clock, when a claim relies on it (§5). The attesters sign
+/// nothing about an address that ever sent its token, so a retired original that is moved out again stops being claimable
+/// within this time, whatever was signed before. An honest holder who comes back later asks for a new statement.
+pub const MAX_STATEMENT_AGE: i64 = 6 * 60 * 60;
 
 #[program]
 pub mod bitkoko_gateway {

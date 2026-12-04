@@ -1,6 +1,7 @@
 # Bitkoko Gateway: retirement addresses and balance statements (specification, draft v1)
 
-Status: **draft for review**, 2026-11-17; revised 2026-11-18 by building it (§12). Nothing in it is deployed. The
+Status: **draft for review**, 2026-11-17; revised by building it (§12) and by its reviews (§14 on). Deployed on Solana devnet
+and Ethereum Sepolia only, for testing; nothing is on mainnet. The
 plan (PROTOCOL-PLAN.md §6–§9) required this document to be reviewed before M2 (the Gateway on
 localnet); M2 started with the review running in parallel, and nothing goes to a testnet before its findings are in.
 - **The program:** `protocol/gateway/program/` (Anchor 0.32.1), tested end to end in `protocol/gateway/test-bed/`.
@@ -92,6 +93,8 @@ address, or, when `block.timestamp > deadline`, reverts the whole transfer: the 
   against a Solana-counted cutoff), so it holds however the two chains' clocks drift. Just before the wallet signs,
   an approval whose deadline the source chain has reached is refused. `retireDeadlineSeconds` is a day on mainnet,
   against a seven-day window.
+- **A plain `transferFrom` to the router is lost.** It skips the receiver hook, so the router never learns where to send the
+  token, and it has no owner and no rescue. The app only ever uses `safeTransferFrom`.
 - **The router** has no owner, storage, approvals or upgrade; it never holds a token past the call that delivered it,
   and moves only that token, from itself, to the address the sender named. It refuses an empty or malformed
   destination, the zero address, itself, and batches of several tokens. One-token batches that a token contract
@@ -186,6 +189,9 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    - `holder` equals the retirement address the Gateway recomputes from its own `Config` (genesis hash, program
      ID) and the claim's purpose and recipient.
 3. **The version tag** is one the Gateway accepts.
+4. **Its block's time has come on Solana** (2026-12-03, §20). A statement about a block whose timestamp is after Solana's clock
+   is refused (`StatementFromFuture`): attesters sign about finalized blocks only, so no true one is. If Solana's clock ever
+   ran behind a final block, the statement would wait for it.
 
 **The Gateway cannot check finality or the block hash.** That is the attesters' duty, and the reason for a
 threshold. The statement carries the block hash so anyone can check it afterwards.
@@ -219,7 +225,10 @@ cannot be registered, and the app never offers a retirement before registering i
 
 **`claim_migration(recorded statement, recipient, count, metadata, proof)`:**
 1. **Check the statement** (§4) with purpose `migrate` and target this route. It was recorded with
-   `record_statement`, under the current attester set (§12).
+   `record_statement`, under the current attester set (§12). Its block is at most six hours old by Solana's clock
+   (`MAX_STATEMENT_AGE`, `StatementExpired`), so nothing signed before an outflow (§4) stays claimable for longer. The
+   time is inside what the attesters signed: recording the statement again, under this set or a later one, does not
+   renew it. Someone who claims later asks for a new statement, which the attesters sign only if the rule still holds.
 2. **Check the count:** `ledger.claimed + count ≤ min(statement.quantity, route's per-token limit)`, with `count`
    from 1 to 10.
 3. **Check the metadata:** its leaf (§6) proves against one of the route's metadata sets.
@@ -327,6 +336,7 @@ enough cannot both exist.
 
 **Durability, and the cost of a false release:**
 - **A settlement is final, has no expiry, and pays the offer's recipient.** Anyone can submit it.
+- **Not built.** `Config.release_delay` is stored for A5 and no instruction reads it. It protects no migration.
 - **A release takes effect only after `Config.release_delay`** (proposed: 7 days). Until then, a settle statement
   cancels it: monotonic balances make it proof that the release statement was false.
 - **What a false release costs:** the honest retirer's reward is released only if no settle statement reaches the
@@ -372,8 +382,9 @@ cannot be used for a route collection. After sealing nobody could use them anywa
 - **Settling a registered migration** (Codex re-review R1). A ledger is settled when nothing more can be claimed
   for it: by the claim that reaches the token's copy limit (an ERC-721's one copy), or by **`settle_migration`**
   (anyone, never while the route is paused): a statement the current attesters signed about a block whose timestamp
-  is at or after `max(closed_at, resumed_at) + claim_window` (the same window as sealing) shows the retirement address
-  holding no more than was claimed. Asking for it, the client
+  is at or after `max(closed_at, resumed_at) + claim_window` (the same window as sealing), and not after Solana's clock,
+  shows the retirement address holding no more than was claimed. So nothing settles before the window has passed, even on
+  a signature about a block that does not exist yet. Asking for it, the client
   sets `settle: true`, so an attester signs a statement saying 0 arrived (§13). A retirement with something left to
   claim cannot be settled (`UnclaimedBalance`): anyone can claim it for its recipient first, since successors go only
   to the recipient the address commits to. An attester outage or an absent holder delays sealing; it never strands a
@@ -389,6 +400,11 @@ sealed authority = sha256("bitkoko/sealed-authority/v1") read as a public key
 
 - **Nobody can sign as it.** The point is off the ed25519 curve, so no private key exists for it. A program could
   sign for it only by finding a SHA-256 preimage.
+- **Anyone can delay sealing, at their own cost.** Registering is open to everyone, for any recipient, and each
+  registration has to be settled before the route seals. One costs whoever makes it about 0.0018 SOL of rent, and settling
+  it about 0.0022 SOL for the recorded statement and one run of the attesters. It stops no migration, claim or trade, and
+  nobody gains by it, so v1 accepts it (§20, L-1). If it is ever done at scale, `settle_migration` can be upgraded to give
+  an empty registration's rent to whoever settles it, with no change to any account.
 - **What is guaranteed, and what is not.** A migration registered before the close and retired through the app (the
   router, §3) is either claimable until it is claimed, which sealing waits for, or its retirement never reached
   Ethereum and its token is still with its holder. Not protected: a token sent by hand straight to a retirement
@@ -409,9 +425,12 @@ token out. The outflow rule stops statements about that address, so it can never
 - a successor already minted would then have an Ethereum original back in circulation;
 - the public checker flags that address.
 
-This is disclosed for each contract that has such a party.
+This is disclosed for each contract that has such a party. A successor not minted yet cannot be claimed on an old statement:
+it expires six hours after its block (§5). Within those hours the admin's pause is the stop: it takes effect at once, and by the
+time the route resumes the statement has expired.
 
-**A compromised attester threshold can fabricate statements.** The bounds:
+**A compromised attester threshold can fabricate statements.** The program reads no Ethereum block: it counts signatures. On
+mainnet it refuses a threshold below two (`MainnetThresholdTooLow`), so no single key can prove a retirement. The bounds:
 
 | Attack | Bounded by |
 |---|---|
@@ -468,16 +487,15 @@ Inputs:
    AZAT, given the outflow rule?
 3. **The threshold and delay:** k of n attesters, and a 7-day release delay. What minimum would you accept for
    mainnet?
-4. **Gateway-held collections:** withdrawn 2026-11-17. Route collections are held by the creator until sealed
-   (§8), and Bins vaults only sealed ones.
+4. **Gateway-held collections:** decided 2026-11-21. The route PDA holds its collection until it is sealed (§8), and Bins
+   vaults only sealed ones.
 5. **Successor provenance:** should it live in Attributes, as proposed, or in a locked AppData plugin?
 6. **The count limit:** is 10 copies per claim, bounded by the route's per-token limit, right for ERC-1155
    editions? Measured in M2: ten copies fit in one transaction when a metadata set holds at most 128 pieces (eight
    copies for 1,024), and take about 511,000 compute units.
-7. **Marketplace collection pages:** resolved 2026-11-17. Solana marketplaces' creator tools work from the
-   update authority wallet, so the creator holds it until sealing (§8) and claims the collection's pages with it.
-   The cost: an open route can have its transfers vetoed by its creator. Is that acceptable for the time a route
-   is open, given that Bins refuses unsealed pieces and the app labels them?
+7. **Marketplace collection pages:** decided 2026-11-21. Solana marketplaces' creator tools work from the update authority
+   wallet, which is the route PDA (§8), so they cannot claim a route collection's page. In exchange, no creator can veto
+   the transfers of an open route's pieces.
 
 ## 12. What building M2 changed (2026-11-18)
 
@@ -510,8 +528,9 @@ The program in `protocol/gateway/program/` implements §3 to §6 and §8. Buildi
    creator's.
 3. **`register_route` rebuilds the authorization from the collection itself.** The program reads the name, URI,
    update authority and royalties from the Core account and signs nothing that it read elsewhere. It also requires:
-   - the creator's Solana wallet (the collection's update authority) to sign, so a route can never name a wallet
-     nobody controls;
+   - the creator's Solana wallet to sign, so a route can never name a wallet nobody controls. It is recorded as the
+     `collection_authority`, the one wallet that can close the route. The collection's update authority must be the route
+     PDA (§8; the creator's wallet held it until 2026-11-21);
    - an empty collection;
    - exactly the plugins of §8, with no external plugin adapter. Unknown plugin types are refused too.
 4. **No claims while an external plugin adapter is attached to the route collection.** An Oracle can veto every
@@ -656,3 +675,27 @@ show. Neither could sign anything wrong; both could leave an original retired an
   start without it. One block would not do: a public provider is a pool of servers, and some of them still had it.
 - **A rate limit read as a range too wide.** The outflow search narrowed its range, so it asked more often, until it gave up. It
   now waits and asks for the same range again, and fails after about 15 seconds of refusals.
+- **Signatures nobody waited for** (found by the migration after §20's upgrade). Three attesters signed in 21 to 23 seconds, and the
+  app had stopped listening at 20. It now waits 90 seconds for a signature. Asking again was always safe.
+
+## 20. What Grok's audit of the public repository changed (2026-12-03)
+
+Grok audited the public repository at `14fd3f1`: the programs, the router and the Bins client, without the attester service or
+the app. It found no way for a stranger to mint a successor without a statement from the current attesters, and two gaps in how
+the Gateway uses a statement's time. Both were proven with a test that failed on the old program
+(`gateway.gateway.test.ts`, "a statement's time against Solana's clock") and fixed:
+
+- **M-1, a recorded statement outlived the Ethereum balance.** Nothing expired it. If a privileged party moved a retired original
+  out of its retirement address, the attesters signed nothing more, but what they had signed could be claimed at any time later.
+  Replacing the attester set did not end it either: the signed digest names no epoch, so keys that stay in the set count again
+  when the statement is recorded again. Now a claim needs a block at most six hours old by Solana's clock (§5).
+- **M-2, settlement accepted a time that had not come.** A signature about a future block could settle a migration inside its
+  claim window, if enough attesters signed one. They never do, and now the program does not depend on it (§4, §8).
+- **The mainnet threshold is at least two** (§9). It was a choice at deployment; now the program refuses less.
+- **Accepted: L-1,** anyone can delay sealing at their own cost (§8).
+- **Corrected:** §12 still said the creator's wallet is the collection's update authority. The route PDA is, as §8 says and the
+  program requires.
+
+Both limits are constants. No account layout or instruction changed, so a deployed Gateway can be upgraded in place. Devnet's
+was, the same day, and a migration went through it. The attesters need no change. The app refuses a statement too close to its limit before the wallet is asked (`statementTimeProblem` in
+`src/migration/flow.ts`).

@@ -15,7 +15,7 @@ use crate::encoding::{
 use crate::error::GatewayError;
 use crate::events::Migrated;
 use crate::state::{Config, MetadataSet, MigrationLedger, RecordedStatement, Route, SourceKind};
-use crate::{MAX_COPIES_PER_CLAIM, MAX_NAME_LEN, MAX_PROOF_LEN, MAX_URI_LEN, SEED_PREFIX};
+use crate::{MAX_COPIES_PER_CLAIM, MAX_NAME_LEN, MAX_PROOF_LEN, MAX_STATEMENT_AGE, MAX_URI_LEN, SEED_PREFIX};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct ClaimArgs {
@@ -127,6 +127,11 @@ pub fn handler<'info>(ctx: Context<'_, '_, 'info, 'info, ClaimMigration<'info>>,
     let recipient = ctx.accounts.recipient.key();
     let recorded = &ctx.accounts.statement;
     require!(recorded.attester_epoch == config.attester_epoch, GatewayError::StaleStatement);
+    // A statement does not outlive its time: once the original was moved out again, the attesters sign nothing new about
+    // it and what they signed before expires (Grok's audit of 14fd3f1, M-1). The time is inside what they signed, so
+    // recording the statement again, under this attester set or a later one, does not renew it.
+    let now = Clock::get()?.unix_timestamp;
+    require!(now - recorded.block_time(now)? <= MAX_STATEMENT_AGE, GatewayError::StatementExpired);
     require!(
         recorded.chain_id == route.chain_id && recorded.contract == route.contract && recorded.standard == route.kind.standard(),
         GatewayError::WrongSource
