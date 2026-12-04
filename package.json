@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "The Bitkoko Gateway's attester service. The Solana programs and the Ethereum router build on their own; see README.md.",
+  "description": "The Bitkoko Gateway's attester service, TypeScript client and end-to-end tests. The Solana programs and the Ethereum router build on their own; see README.md.",
   "engines": {
     "node": ">=22.12"
   },
@@ -11,9 +11,15 @@
     "attester": "npm run -s attester:bundle && node dist-attester/attester.mjs",
     "attester:bundle": "esbuild protocol/gateway/attester/main.ts --bundle --platform=node --target=node22 --format=esm --log-level=warning --outfile=dist-attester/attester.mjs \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:gateway": "vitest run --config vitest.gateway.config.ts"
   },
   "dependencies": {
+    "@coral-xyz/anchor": "0.32.1",
+    "@metaplex-foundation/mpl-core": "1.10.0",
+    "@metaplex-foundation/umi": "1.6.0",
+    "@metaplex-foundation/umi-bundle-defaults": "1.6.0",
+    "@metaplex-foundation/umi-web3js-adapters": "1.6.0",
     "@noble/curves": "1.9.7",
     "@solana/web3.js": "1.99.0",
     "viem": "2.56.3"
@@ -32,6 +38,9 @@
     "jayson": {
       "uuid": "11.1.1",
       "stream-json": "3.9.0"
+    },
+    "@coral-xyz/anchor": {
+      "toml": "5.0.1"
     }
   }
 }

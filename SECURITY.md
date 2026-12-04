@@ -11,7 +11,7 @@ ideal).
 ## Scope
 
 The Solana programs (Gateway, Bins, fraction keeper), the Ethereum retirement router, the attester service, and the
-Bins client in this repository.
+Gateway and Bins clients in this repository.
 
 ## Status
 

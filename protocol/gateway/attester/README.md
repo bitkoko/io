@@ -40,11 +40,11 @@ front of the service must wait as long.
 
 ## Tests
 
-`npm test`, from the repository root: what makes an attester sign nothing (its two providers disagreeing, a block not
-final on both, a token moved out of a retirement address), the search through a contract's logs, the statement's
-encoding against the specification's test values, and what a client refuses from an attester. `npm run typecheck`
-checks the types.
-
-End to end, a test bed runs three of these services between a local Ethereum and a local Solana chain, with one down,
-one set up for another Gateway, and altered or conflicting answers. It shares code with the bitkoko.io app and is not
-part of this repository.
+`npm run test:gateway` runs `protocol/gateway/test-bed/attester-service.gateway.test.ts`. It starts three of these
+services and migrates a token through them. It also covers:
+- an attester down;
+- strangers and attesters set up for another Gateway;
+- malformed requests;
+- an incident that survives a restart;
+- altered or conflicting answers;
+- the command line.

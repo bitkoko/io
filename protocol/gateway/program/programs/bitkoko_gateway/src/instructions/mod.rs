@@ -4,6 +4,7 @@
 
 pub mod add_metadata_set;
 pub mod add_source;
+pub mod change_attesters;
 pub mod claim_migration;
 pub mod close_route;
 pub mod init_config;
@@ -17,6 +18,7 @@ pub mod settle_migration;
 
 pub use add_metadata_set::*;
 pub use add_source::*;
+pub use change_attesters::*;
 pub use claim_migration::*;
 pub use close_route::*;
 pub use init_config::*;

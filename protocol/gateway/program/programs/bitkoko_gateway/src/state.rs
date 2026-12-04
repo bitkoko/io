@@ -29,6 +29,20 @@ pub struct Config {
     pub bump: u8,
 }
 
+/// A new attester set the admin proposed, waiting out the claim window before it can take effect (§9). It exists only
+/// while it waits, so whether a change is coming, which, and from when, is one account to read.
+#[account]
+#[derive(InitSpace)]
+pub struct AttesterChange {
+    #[max_len(MAX_ATTESTERS)]
+    pub attesters: Vec<[u8; 32]>,
+    pub threshold: u8,
+    /// `Config::attester_epoch` when it was proposed. It cannot replace any later set.
+    pub attester_epoch: u32,
+    pub effective_at: i64,
+    pub bump: u8,
+}
+
 /// How a reviewed source contract's tokens are counted, and who may open routes on it (§2, §6).
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug)]
 pub enum SourceKind {

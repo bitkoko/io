@@ -55,9 +55,24 @@ pub mod bitkoko_gateway {
         instructions::init_config::handler(ctx, args)
     }
 
-    /// The admin replaces the attesters and the threshold.
+    /// The admin removes attesters or raises the threshold, at once (§9).
     pub fn set_attesters(ctx: Context<SetAttesters>, attesters: Vec<[u8; 32]>, threshold: u8) -> Result<()> {
         instructions::set_attesters::handler(ctx, attesters, threshold)
+    }
+
+    /// The admin proposes any other attester set. It can take effect after the claim window (§9).
+    pub fn propose_attesters(ctx: Context<ProposeAttesters>, attesters: Vec<[u8; 32]>, threshold: u8) -> Result<()> {
+        instructions::change_attesters::propose(ctx, attesters, threshold)
+    }
+
+    /// The admin withdraws the proposed attester set.
+    pub fn cancel_attester_change(ctx: Context<CancelAttesterChange>) -> Result<()> {
+        instructions::change_attesters::cancel(ctx)
+    }
+
+    /// Anyone, once its wait is over: the proposed attester set takes effect.
+    pub fn apply_attesters(ctx: Context<ApplyAttesters>) -> Result<()> {
+        instructions::change_attesters::apply(ctx)
     }
 
     /// The admin records a reviewed source contract (§2).

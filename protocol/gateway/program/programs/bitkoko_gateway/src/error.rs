@@ -90,4 +90,8 @@ pub enum GatewayError {
     StatementFromFuture,
     #[msg("On mainnet at least two attesters must sign each statement")]
     MainnetThresholdTooLow,
+    #[msg("A new attester or a lower threshold is proposed first, and takes effect only after the claim window")]
+    AttesterChangeMustWait,
+    #[msg("The attesters changed while this proposal waited: cancel it and propose again")]
+    AttesterChangeOutdated,
 }

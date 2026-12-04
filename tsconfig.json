@@ -10,5 +10,5 @@
     "noEmit": true,
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "protocol/gateway/attester"]
+  "include": ["src", "protocol/gateway/attester", "protocol/gateway/test-bed"]
 }

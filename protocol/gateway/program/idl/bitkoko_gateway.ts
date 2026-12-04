@@ -214,6 +214,200 @@ export type BitkokoGateway = {
       ]
     },
     {
+      "name": "applyAttesters",
+      "docs": [
+        "Anyone, once its wait is over: the proposed attester set takes effect."
+      ],
+      "discriminator": [
+        247,
+        203,
+        161,
+        97,
+        4,
+        151,
+        246,
+        39
+      ],
+      "accounts": [
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  107,
+                  103,
+                  119,
+                  45,
+                  118,
+                  49
+                ]
+              },
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "admin",
+          "writable": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "change",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  107,
+                  103,
+                  119,
+                  45,
+                  118,
+                  49
+                ]
+              },
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  116,
+                  116,
+                  101,
+                  115,
+                  116,
+                  101,
+                  114,
+                  45,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "cancelAttesterChange",
+      "docs": [
+        "The admin withdraws the proposed attester set."
+      ],
+      "discriminator": [
+        252,
+        235,
+        212,
+        219,
+        186,
+        141,
+        150,
+        154
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  107,
+                  103,
+                  119,
+                  45,
+                  118,
+                  49
+                ]
+              },
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  107,
+                  103,
+                  119,
+                  45,
+                  118,
+                  49
+                ]
+              },
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  116,
+                  116,
+                  101,
+                  115,
+                  116,
+                  101,
+                  114,
+                  45,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "claimMigration",
       "docs": [
         "Mints the successors of an attested retirement (§5)."
@@ -617,6 +811,123 @@ export type BitkokoGateway = {
               "name": "initConfigArgs"
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "proposeAttesters",
+      "docs": [
+        "The admin proposes any other attester set. It can take effect after the claim window (§9)."
+      ],
+      "discriminator": [
+        11,
+        211,
+        24,
+        115,
+        147,
+        12,
+        186,
+        33
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  107,
+                  103,
+                  119,
+                  45,
+                  118,
+                  49
+                ]
+              },
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "change",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  107,
+                  103,
+                  119,
+                  45,
+                  118,
+                  49
+                ]
+              },
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  116,
+                  116,
+                  101,
+                  115,
+                  116,
+                  101,
+                  114,
+                  45,
+                  99,
+                  104,
+                  97,
+                  110,
+                  103,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "attesters",
+          "type": {
+            "vec": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        },
+        {
+          "name": "threshold",
+          "type": "u8"
         }
       ]
     },
@@ -1151,7 +1462,7 @@ export type BitkokoGateway = {
     {
       "name": "setAttesters",
       "docs": [
-        "The admin replaces the attesters and the threshold."
+        "The admin removes attesters or raises the threshold, at once (§9)."
       ],
       "discriminator": [
         128,
@@ -1487,6 +1798,19 @@ export type BitkokoGateway = {
   ],
   "accounts": [
     {
+      "name": "attesterChange",
+      "discriminator": [
+        198,
+        17,
+        14,
+        86,
+        200,
+        34,
+        202,
+        146
+      ]
+    },
+    {
       "name": "config",
       "discriminator": [
         155,
@@ -1566,6 +1890,32 @@ export type BitkokoGateway = {
     }
   ],
   "events": [
+    {
+      "name": "attesterChangeCancelled",
+      "discriminator": [
+        174,
+        19,
+        161,
+        204,
+        83,
+        159,
+        49,
+        230
+      ]
+    },
+    {
+      "name": "attesterChangeProposed",
+      "discriminator": [
+        241,
+        221,
+        191,
+        116,
+        1,
+        235,
+        98,
+        154
+      ]
+    },
     {
       "name": "attestersSet",
       "discriminator": [
@@ -1943,6 +2293,16 @@ export type BitkokoGateway = {
       "code": 6043,
       "name": "mainnetThresholdTooLow",
       "msg": "On mainnet at least two attesters must sign each statement"
+    },
+    {
+      "code": 6044,
+      "name": "attesterChangeMustWait",
+      "msg": "A new attester or a lower threshold is proposed first, and takes effect only after the claim window"
+    },
+    {
+      "code": 6045,
+      "name": "attesterChangeOutdated",
+      "msg": "The attesters changed while this proposal waited: cancel it and propose again"
     }
   ],
   "types": [
@@ -1980,6 +2340,90 @@ export type BitkokoGateway = {
                 32
               ]
             }
+          }
+        ]
+      }
+    },
+    {
+      "name": "attesterChange",
+      "docs": [
+        "A new attester set the admin proposed, waiting out the claim window before it can take effect (§9). It exists only",
+        "while it waits, so whether a change is coming, which, and from when, is one account to read."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "attesters",
+            "type": {
+              "vec": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "threshold",
+            "type": "u8"
+          },
+          {
+            "name": "attesterEpoch",
+            "docs": [
+              "`Config::attester_epoch` when it was proposed. It cannot replace any later set."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "effectiveAt",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "attesterChangeCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "effectiveAt",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "attesterChangeProposed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "threshold",
+            "type": "u8"
+          },
+          {
+            "name": "attesters",
+            "type": {
+              "vec": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "effectiveAt",
+            "docs": [
+              "The earliest it can take effect."
+            ],
+            "type": "i64"
           }
         ]
       }

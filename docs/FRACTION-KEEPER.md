@@ -80,8 +80,10 @@ never come back keeps the artwork in the vault for good.
   that was sold on is out of the seller's reach (`a_holder_can_lock_only_their_own_share_for_good`). Core's `AddBlocker`
   on each share would stop it, but also the freeze that marketplaces use to list without escrow, and it would not stop
   a burn. So the program stays as it is.
-- **Metaplex can upgrade MPL-Hybrid** (upgrade authority `mp14o4AQ…cwU`). Its binary is pinned in
-  `fixtures/mpl_hybrid.sha256`. Before mainnet, check the deployed hash. The fallback, a wrap of our own, is in §19.3.
+- **Metaplex can upgrade MPL-Hybrid** (upgrade authority `bfQVv6ni…Fubb`, read 2026-12-04), and Core, which
+  every part of Bitkoko uses (the same authority). It is a program's address, most likely a multisig's
+  vault; whether an upgrade waits is Metaplex's to say, so assume it does not. The app refuses a share swap when MPL-Hybrid's bytes are not the pinned ones, and the release check reads both on
+  mainnet. The fallback, a wrap of our own, is in §19.3.
 - **Shares of one artwork may count as securities** in some places (§19.3). Bitkoko has had no legal
   advice on it.
 

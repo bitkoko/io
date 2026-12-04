@@ -214,6 +214,7 @@ cannot be registered, and the app never offers a retirement before registering i
 
 **Accounts (seeds start with `b"bkgw-v1"`):**
 - `Config`: admin, genesis hash, attester keys, threshold, accepted versions, release delay (§7).
+- `AttesterChange` (§9): the attester set the admin proposed, while it waits. One at a time.
 - `Route`:
   - the source contract, and the creator filter for shared contracts;
   - the Core collection;
@@ -434,9 +435,29 @@ mainnet it refuses a threshold below two (`MainnetThresholdTooLow`), so no singl
 
 | Attack | Bounded by |
 |---|---|
-| Fabricated migration | Mints successors only for tokens in the route's metadata sets, at most the per-token limit, and only to the recipient inside the retirement address it chose. Public: anyone can find successors whose retirement address holds nothing. |
+| Fabricated migration | Mints successors only for tokens in the route's metadata sets. The copy limit holds for each retirement address, so it bounds nothing here: whoever fabricates statements can name as many recipients as they like. Public: anyone can find successors whose retirement address holds nothing. |
 | Fabricated settlement | Pays at most each funded remote offer's reward, once. |
 | False release | Cancelled by any settle statement within the release delay. |
+
+**Why the program has no total per token.** One would cap the fakes of a token at its supply. It would also let a fake
+take the place of the original's real holder, whose claim would then be refused for good. Without it a real retirement
+can always be claimed, and the Check page tells the two apart on Ethereum.
+
+**A compromised admin.** The admin has no time lock, so that a pause works at once. What it can do at once is therefore
+limited by the program:
+- **`set_attesters` only tightens.** It removes attesters or raises the threshold: every key is already one, and no fewer
+  must sign. That is what a leaked key needs. Anything else is refused (`AttesterChangeMustWait`).
+- **A new key or a lower threshold waits out the claim window,** at least seven days on mainnet. `propose_attesters` puts the
+  new set on chain, where the app shows it (`AttesterChange`, one at a time). From `effective_at` anyone can apply it. The admin can
+  withdraw it. If the attesters changed meanwhile, it can no longer be applied (`AttesterChangeOutdated`), so a key removed
+  while it waited does not come back with it.
+- **The answer to a hostile proposal** is an upgrade, by the other multisig. Its time lock must be shorter than the claim window,
+  and is (24 hours by default, `RELEASE_TIME_LOCK`). Until then every registered migration can still be claimed.
+- **What is left:** it can pause every route for as long as it holds the admin, which stops claims and loses none, and add
+  sources, which changes no existing route. No instruction changes the admin, so replacing it takes an upgrade too.
+
+**On mainnet there are two multisigs,** not one: the upgrade authority's, with the time lock, and the admin's, without
+(`protocol/gateway/deploy/release.ts`, rehearsed with `npm run release:rehearsal`).
 
 **Further mitigations before mainnet:**
 - independent attesters on separate infrastructure and separate RPC providers;
@@ -699,3 +720,19 @@ the Gateway uses a statement's time. Both were proven with a test that failed on
 Both limits are constants. No account layout or instruction changed, so a deployed Gateway can be upgraded in place. Devnet's
 was, the same day, and a migration went through it. The attesters need no change. The app refuses a statement too close to its limit before the wallet is asked (`statementTimeProblem` in
 `src/migration/flow.ts`).
+
+## 21. The admin's pause and the attesters (2026-12-04)
+
+A preliminary review by ChatGPT of the public repository at `e45bbc8` confirmed no bug. It asked who controls the admin, and how a
+compromised key is handled. Checking that found that §9 and the mainnet release disagreed:
+
+- **The pause would have taken a day.** §9 relied on it working at once. The release script made the admin a second vault of the upgrade
+  multisig, under the same 24-hour time lock.
+- **Without the time lock, the admin was as strong as every attester together.** `set_attesters` replaced them in one transaction.
+
+So what makes a false statement easier to sign now waits inside the program, and the admin has its own multisig with no time lock (§9).
+New: `propose_attesters`, `cancel_attester_change`, `apply_attesters` and the `AttesterChange` account. `set_attesters` refuses what it
+used to allow. No existing account changed, so a deployed Gateway can be upgraded in place.
+
+§9 also said a fabricated migration was bounded by the per-token copy limit. That limit holds for each retirement address, not for the
+token. The text is corrected, with why the program stays as it is.

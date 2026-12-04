@@ -15,6 +15,19 @@ pub struct AttestersSet {
 }
 
 #[event]
+pub struct AttesterChangeProposed {
+    pub threshold: u8,
+    pub attesters: Vec<[u8; 32]>,
+    /// The earliest it can take effect.
+    pub effective_at: i64,
+}
+
+#[event]
+pub struct AttesterChangeCancelled {
+    pub effective_at: i64,
+}
+
+#[event]
 pub struct SourceAdded {
     pub chain_id: u64,
     pub contract: [u8; 20],

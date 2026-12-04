@@ -22,17 +22,19 @@ anchor idl build -p bitkoko_gateway -o idl/bitkoko_gateway.json
 anchor idl type idl/bitkoko_gateway.json -o idl/bitkoko_gateway.ts
 ```
 
-End to end, a test bed builds this program, starts anvil and a local Solana validator with the real Core program, and
-runs every step: a reviewed source, a route the creator signs, a metadata set, a retirement on Ethereum, the
-attesters' statement recorded, the claim, and the refusals. The test bed shares code with the bitkoko.io app and is
-not part of this repository.
+End to end, from the repository root: `npm run test:gateway`. It builds this program, starts anvil and a local
+Solana validator with the real Core program, and runs every step: a reviewed source, a route the creator signs, a
+metadata set, a retirement on Ethereum, the attesters' statement recorded, the claim, and the refusals.
 
 ## Instructions
 
 | Instruction | Who | What |
 |---|---|---|
 | `init_config` | the upgrade authority, once | admin, genesis hash, attesters, threshold (≥ 2 on mainnet), claim window (≥ 7 days on mainnet) |
-| `set_attesters` | admin | replaces the attesters (threshold ≥ 2 on mainnet); a statement recorded before is used only if the new set records it again |
+| `set_attesters` | admin | removes attesters or raises the threshold, at once; a statement recorded before is used only if the new set records it again |
+| `propose_attesters` | admin | announces any other attester set (threshold ≥ 2 on mainnet); it can take effect after the claim window |
+| `cancel_attester_change` | admin | withdraws it |
+| `apply_attesters` | anyone, after the wait | the announced set takes effect, unless the attesters changed meanwhile |
 | `add_source` | admin | a reviewed source contract and its kind |
 | `register_route` | the creator (Ethereum signature) and their Solana wallet; the admin too unless the source is creator-encoded | opens a route into a collection created in the same transaction |
 | `add_metadata_set` | the route's metadata authority | an append-only set of approved successor metadata |
