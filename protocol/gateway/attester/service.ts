@@ -164,6 +164,8 @@ class Refusal extends Error {
 }
 
 const MAX_BODY = 4096;
+/** How long a client may take to send a request. A statement's own work, which can take a minute, comes after. */
+const REQUEST_TIMEOUT_MS = 10_000;
 /** How long a look at what the providers can do stands, and a failed one. */
 const LOOK_STANDS_MS = 300_000;
 const FAILED_LOOK_STANDS_MS = 15_000;
@@ -185,8 +187,17 @@ function readBody(req: IncomingMessage): Promise<unknown> {
         reject(new Refusal("The request is not JSON.", 400));
       }
     });
-    req.on("error", reject);
+    req.on("error", () => reject(new Refusal("The request was not finished.", 408)));
   });
+}
+
+/** The path a request asks for, or null when its target is not an address at all: `new URL` throws on `GET //`. */
+function pathOf(target: string | undefined): string | null {
+  try {
+    return new URL(target ?? "/", "http://attester").pathname;
+  } catch {
+    return null;
+  }
 }
 
 /** A provider error can carry its URL, and an RPC URL often carries an API key: only the error's kind is kept. */
@@ -237,7 +248,6 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   }
 
   async function health(): Promise<AttesterHealth> {
-    await requireAble();
     const finalized = await primary.getBlock({ blockTag: "finalized" });
     return {
       api: ATTESTER_API,
@@ -289,7 +299,24 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   }
 
   let inFlight = 0;
-  const server = createServer((req, res) => void handle(req, res));
+  /** Runs what reads the providers, `maxInFlight` at once. A request counts only once it has arrived: waiting for one costs nothing. */
+  async function working<T>(work: () => Promise<T>): Promise<T> {
+    if (inFlight >= config.maxInFlight) throw new Refusal("Busy; try again shortly.", 503);
+    inFlight++;
+    try {
+      return await work();
+    } finally {
+      inFlight--;
+    }
+  }
+
+  const server = createServer({ requestTimeout: REQUEST_TIMEOUT_MS, headersTimeout: REQUEST_TIMEOUT_MS, connectionsCheckingInterval: 2_000 }, (req, res) => {
+    // Nothing a stranger sends may end the process, and Node ends it on a rejection nobody handles.
+    handle(req, res).catch((e) => {
+      log(JSON.stringify({ error: redact(e) }));
+      res.destroy();
+    });
+  });
 
   function send(res: ServerResponse, status: number, body: unknown) {
     res.writeHead(status, {
@@ -305,20 +332,19 @@ export async function startAttester(config: AttesterConfig, options: StartOption
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const started = Date.now();
-    const path = new URL(req.url ?? "/", "http://attester").pathname;
+    const path = pathOf(req.url);
     let status = 500;
-    if (inFlight >= config.maxInFlight) {
-      send(res, (status = 503), { error: "Busy; try again shortly." });
-      log(JSON.stringify({ method: req.method, path, status, ms: Date.now() - started }));
-      return;
-    }
-    inFlight++;
     try {
       if (req.method === "OPTIONS") send(res, (status = 204), null);
-      else if (req.method === "GET" && path === "/v1/health") send(res, (status = 200), await health());
+      else if (req.method === "GET" && path === "/v1/health") {
+        await requireAble(); // one look for everyone who waits here, so waiting takes no place from a statement
+        send(res, (status = 200), await working(health));
+      }
       else if (req.method === "GET" && path === "/v1/incidents") send(res, (status = 200), { incidents: [...incidents.values()] });
-      else if (req.method === "POST" && path === "/v1/statements") send(res, (status = 200), await statement(await readBody(req)));
-      else send(res, (status = 404), { error: "Not found. GET /v1/health, GET /v1/incidents, POST /v1/statements." });
+      else if (req.method === "POST" && path === "/v1/statements") {
+        const body = await readBody(req);
+        send(res, (status = 200), await working(() => statement(body)));
+      } else send(res, (status = 404), { error: "Not found. GET /v1/health, GET /v1/incidents, POST /v1/statements." });
     } catch (e) {
       if (e instanceof Refusal) {
         status = e.status;
@@ -330,8 +356,7 @@ export async function startAttester(config: AttesterConfig, options: StartOption
         log(JSON.stringify({ error: redact(e) }));
       }
     } finally {
-      inFlight--;
-      log(JSON.stringify({ method: req.method, path, status, ms: Date.now() - started }));
+      log(JSON.stringify({ method: req.method, path: path?.slice(0, 200), status, ms: Date.now() - started }));
     }
   }
 

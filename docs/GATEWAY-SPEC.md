@@ -736,3 +736,17 @@ used to allow. No existing account changed, so a deployed Gateway can be upgrade
 
 §9 also said a fabricated migration was bounded by the per-token copy limit. That limit holds for each retirement address, not for the
 token. The text is corrected, with why the program stays as it is.
+
+## 22. The attester against a stranger's requests (2026-12-04)
+
+Found by our own read of the service before the next audit. No signature could be forged with either; both stop claims.
+
+- **One malformed request ended an attester.** The service read the request's target with `new URL` outside its error handling. `GET //`
+  is not an address, so the promise was rejected with nobody to handle it, and Node ends the process on that. Anyone who could reach
+  enough attesters could keep every claim waiting. The target is now read safely (404), and nothing a request does can end the process.
+- **Sixteen unfinished requests kept it busy.** A request counted towards `maxInFlight` from its first byte, and Node gives a client five
+  minutes to finish one. Now only a request that has arrived counts, and a client has ten seconds to send it. Waiting for the health
+  check's look at the providers takes no place either.
+
+Each was reproduced on the code before, the first on the published `5d5fc7c`, and both against the Docker image after. Tests:
+`src/test/attester-service.test.ts`. A flood of well-formed requests is for the proxy in front to limit (the service's README).

@@ -124,6 +124,23 @@ crates):
 - `scripts/license-report.sh` marks normal dependencies on every target as "program" scope. That
   is a superset of what the on-chain build links; for example, `r-efi` is only used on UEFI hosts.
 
+## Known advisories (checked 2026-12-04)
+
+**npm.** `npm audit` in the app gave 29 findings. `overrides` in `package.json` clear all but one root cause: `ws` 8.23.1 under viem,
+`uuid` 11.1.1 and `stream-json` 3.9.0 under jayson, `toml` 5.0.1 under Anchor, and two used only to build and lint (a newer lock clears `cross-spawn`). The Bins client and
+`tools/arweave-upload` have the same. jayson's server cannot load that `stream-json`; nothing here uses it, as `@solana/web3.js` takes
+only jayson's browser client. What is left:
+
+- **`bigint-buffer`** (high, no fixed version), under `@solana/spl-token`. The overflow is in its native code, when something that is not
+  a buffer is passed. The browser build has no native code. In Node, its one caller here, `@solana/buffer-layout-utils`, always
+  passes a buffer it made, of a fixed length. npm's "fix" is `@solana/spl-token` 0.1.8, which would break the app.
+- **`elliptic`** (low, no fixed version), under ethers 5 in `tools/arweave-upload`, which only the owner runs, to store files.
+
+**Rust.** Every crate in the two `Cargo.lock` files was looked up in the OSV database. Of those with an advisory, only these are built into a
+program: `bincode` 1.3.3 (unmaintained, no flaw) and `borsh` 0.10.4, which Anchor 0.32 needs; its flaw takes a list of zero-sized
+values, and no account or instruction here has one. The rest (`curve25519-dalek`, `ed25519-dalek` 1, `libsecp256k1`, `rand` 0.7,
+`paste`, `derivative`, `ansi_term`) are in test tools or left out of on-chain builds.
+
 ## The fuzz test
 
 `protocol/bins/trident-tests/` is a separate workspace with its own lock file. It is not in the

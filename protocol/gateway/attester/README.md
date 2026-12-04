@@ -19,7 +19,8 @@ npm run attester -- keygen protocol/gateway/attester/attester-key.json
 npm run attester -- serve protocol/gateway/attester/attester.local.json
 ```
 
-`keygen` prints only the public key. The admin adds that key to the Gateway with `set_attesters`. Copy
+`keygen` prints only the public key. The admin proposes that key with `propose_attesters`; it counts once
+the claim window has passed and anyone has sent `apply_attesters` (§9). Only a new Gateway's first attesters need no wait. Copy
 `attester.example.json` to `attester.local.json` (gitignored) and fill it in: the Gateway's program ID and the
 cluster's genesis hash, two Ethereum providers on different hosts, and the reviewed contracts, each with the block
 it was deployed in. **Both providers must keep logs back to that block:** every statement searches them. Some public
@@ -29,6 +30,10 @@ every five minutes: it does not start if it fails, and the app offers no retirem
 
 A statement can take half a minute when a provider asks for fewer requests, and the app waits 90 seconds for it. A proxy in
 front of the service must wait as long.
+
+**On the public internet** put a proxy in front that ends TLS and limits how many requests one address may make. Anyone may ask for
+a statement, each one costs searches by both providers, and the service handles `maxInFlight` at once (16) and answers 503 to
+the rest. By itself it answers malformed requests, gives a client 10 seconds to send one, and counts only requests that have arrived.
 
 ## API
 
@@ -44,7 +49,7 @@ front of the service must wait as long.
 services and migrates a token through them. It also covers:
 - an attester down;
 - strangers and attesters set up for another Gateway;
-- malformed requests;
+- malformed requests (and `src/test/attester-service.test.ts`: request targets that are no address, requests never finished);
 - an incident that survives a restart;
 - altered or conflicting answers;
 - the command line.
