@@ -30,7 +30,7 @@ export interface StatementRequest {
   block?: bigint;
   /** For a deadline statement (§7): the statement is about the last block at or before this time. */
   deadline?: bigint;
-  /** Where the outflow search starts (the address's first inflow, or the contract's creation). Default 0. */
+  /** Where the outflow search starts: a block before the contract's first route was opened (§4). Default 0. */
   outflowFrom?: bigint;
 }
 
@@ -142,16 +142,19 @@ async function outflowsOf(client: AttesterClient, source: SourceToken, holder: A
 const NOBODY = "0x00000000000000000000000000626974626f6b6f" as const;
 
 /**
- * Whether a provider can make the whole outflow search a statement about this source needs, from `from` to its finalized head.
- * Some keep only recent logs or allow few requests: they answer everything else, and then no statement can be signed. A
- * public provider is often a pool of servers that differ in this, so one block is not enough to ask for.
+ * Why a provider cannot make the whole outflow search a statement about this source needs, from `from` to its finalized head;
+ * null when it can. A `from` after that head is a mistake in the configuration: there would be nothing to search. Some keep
+ * only recent logs or allow few requests: they answer everything else, and then no statement can be signed. A public provider
+ * is often a pool of servers that differ in this, so one block is not enough to ask for.
  */
-export async function canSearchOutflows(client: AttesterClient, source: Pick<SourceToken, "chainId" | "contract" | "standard">, from: bigint): Promise<boolean> {
+export async function outflowSearchProblem(client: AttesterClient, source: Pick<SourceToken, "chainId" | "contract" | "standard">, from: bigint): Promise<string | null> {
   try {
-    await outflowsOf(client, { ...source, tokenId: 0n }, NOBODY, from, (await finalizedBlock(client)).number!);
-    return true;
+    const head = (await finalizedBlock(client)).number!;
+    if (from > head) return `has finalized block ${head}, and the search of ${source.contract}'s logs is set to start after it, at block ${from}`;
+    await outflowsOf(client, { ...source, tokenId: 0n }, NOBODY, from, head);
+    return null;
   } catch {
-    return false;
+    return `could not search ${source.contract}'s logs from block ${from}`;
   }
 }
 
@@ -183,6 +186,11 @@ export async function readBalanceStatement(primary: AttesterClient, secondary: A
     if (blockNumber > finalized) return { ok: false, reason: `Block ${blockNumber} is not final on both providers (final on both: ${finalized}).` };
   }
 
+  // Nobody looked at what left the address before the search starts, so no statement is made about a block before it. A start
+  // past the finalized head made every search empty, and passed (Grok's audit of 7deeb9a).
+  const from = request.outflowFrom ?? 0n;
+  if (from > blockNumber) return { ok: false, reason: `Block ${blockNumber} is before block ${from}, where the search for outflows starts, so nothing can be said about it.` };
+
   // Two independent providers must agree on the block before anything about it is signed.
   const [a, b] = await Promise.all([primary.getBlock({ blockNumber }), secondary.getBlock({ blockNumber })]);
   if (a.hash !== b.hash || a.timestamp !== b.timestamp) return { ok: false, reason: `The providers disagree about block ${blockNumber}.` };
@@ -196,7 +204,6 @@ export async function readBalanceStatement(primary: AttesterClient, secondary: A
   // The outflow rule: an address nobody holds a key for can only send if a privileged party moved its tokens.
   // Searched on both providers, each up to its own finalized head (not only up to the statement's block), so a
   // later move is caught too. Paged, because public providers cap how many blocks one log query may cover.
-  const from = request.outflowFrom ?? 0n;
   const [outA, outB] = await Promise.all([outflowsOf(primary, source, holder, from, finalA.number!), outflowsOf(secondary, source, holder, from, finalB.number!)]);
   // Seen by one provider and not the other: nothing is signed, and nothing is kept either. An incident is final, so one
   // faulty or lagging provider must not be able to make one (Grok review, E2). A real outflow shows on both soon.

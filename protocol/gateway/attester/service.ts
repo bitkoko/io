@@ -12,11 +12,12 @@ import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519";
 import { PublicKey } from "@solana/web3.js";
 import { bytesToHex, createPublicClient, getAddress, hexToBytes, http, type Address } from "viem";
-import { canSearchOutflows, readBalanceStatement, type AttesterClient } from "../../../src/migration/attester";
+import { outflowSearchProblem, readBalanceStatement, type AttesterClient } from "../../../src/migration/attester";
 import {
   ATTESTER_API,
   decimal,
   evmAddress,
+  LOCAL_CHAIN_ID,
   parseRetirementRequest,
   solanaKey,
   statementToWire,
@@ -29,7 +30,7 @@ import { balanceStatementDigest, retirementAddressV2, type SourceStandard } from
 export interface SourceConfig {
   contract: Address;
   standard: SourceStandard;
-  /** Where the outflow search starts: the contract's deployment block. */
+  /** Where the outflow search starts: a block final before the contract's first route was opened (§4). Earlier is always safe, later never. */
   fromBlock: bigint;
 }
 
@@ -58,6 +59,16 @@ const rpcUrl = (value: unknown, what: string): string => {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`${what} must be an http(s) URL.`);
   return url.toString();
 };
+
+/**
+ * Whose provider an RPC URL is: its host without the name's own part, so two endpoints of one company count as one, and so do
+ * two names of this machine. It cannot see two companies that resell one upstream; that stays the operator's to know.
+ */
+export function providerOf(url: string): string {
+  const host = new URL(url).hostname;
+  if (host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127\./.test(host)) return "this machine";
+  return host.startsWith("[") || /^[\d.]+$/.test(host) ? host : host.replace(/\.$/, "").split(".").slice(-2).join(".");
+}
 
 /** Reads a config file's JSON, refusing anything malformed or missing. Numbers that can exceed 2^53 are strings. */
 export function parseConfig(json: unknown): AttesterConfig {
@@ -205,6 +216,10 @@ const redact = (e: unknown) => (e instanceof Error ? ((e as { shortMessage?: str
 
 export async function startAttester(config: AttesterConfig, options: StartOptions = {}): Promise<RunningAttester> {
   const log = options.log ?? ((line: string) => console.log(line));
+  // Two URLs of one provider are one provider: its mistake, or its lie, would be confirmed by itself (§4; Grok's audit of 7deeb9a).
+  const provider = providerOf(config.ethereum.primaryRpc);
+  const providersDistinct = provider !== providerOf(config.ethereum.secondaryRpc);
+  if (!providersDistinct && config.ethereum.chainId !== LOCAL_CHAIN_ID) throw new Error(`Both Ethereum providers are ${provider}. An attester needs two independent ones.`);
   const signer = options.signer ?? keyFileSigner(config.keyFile);
   const publicKey = new PublicKey(signer.publicKey);
   const primary = options.clients?.primary ?? createPublicClient({ transport: http(config.ethereum.primaryRpc, { timeout: 15_000 }) });
@@ -215,7 +230,6 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   for (const [i, id] of chains.entries()) {
     if (BigInt(id) !== config.ethereum.chainId) throw new Error(`The ${i ? "secondary" : "primary"} Ethereum provider reads chain ${id}, not ${config.ethereum.chainId}.`);
   }
-  const providersDistinct = new URL(config.ethereum.primaryRpc).host !== new URL(config.ethereum.secondaryRpc).host;
 
   mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   const incidentsFile = join(config.dataDir, "incidents.jsonl");
@@ -227,8 +241,8 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   /** Why nothing could be signed now, or null: each provider must make the search every statement needs (§4), for every source. */
   async function cannotSign(): Promise<string | null> {
     const checks = config.sources.flatMap((s) => [["primary", primary] as const, ["secondary", secondary] as const].map(([which, client]) => ({ s, which, client })));
-    const able = await Promise.all(checks.map(({ s, client }) => canSearchOutflows(client, { chainId: config.ethereum.chainId, ...s }, s.fromBlock)));
-    const failed = checks.filter((_, i) => !able[i]).map(({ s, which }) => `The ${which} Ethereum provider could not search ${s.contract}'s logs from block ${s.fromBlock}`);
+    const problems = await Promise.all(checks.map(({ s, client }) => outflowSearchProblem(client, { chainId: config.ethereum.chainId, ...s }, s.fromBlock)));
+    const failed = problems.flatMap((problem, i) => (problem ? [`The ${checks[i].which} Ethereum provider ${problem}`] : []));
     return failed.length ? `${failed.join(". ")}. Nothing can be signed without that.` : null;
   }
   // The app asks for health before every retirement, so it must say whether a claim could be signed. One look serves everyone

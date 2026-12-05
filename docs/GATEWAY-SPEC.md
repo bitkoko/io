@@ -93,6 +93,8 @@ address, or, when `block.timestamp > deadline`, reverts the whole transfer: the 
   against a Solana-counted cutoff), so it holds however the two chains' clocks drift. Just before the wallet signs,
   an approval whose deadline the source chain has reached is refused. `retireDeadlineSeconds` is a day on mainnet,
   against a seven-day window.
+- **One way to retire.** `prepareRetirement` (`src/migration/retire-check.ts`) runs every check and returns the transaction
+  only when all pass; `retirementStillSafe` runs them again just before the wallet signs. `encodeRetirement` only encodes.
 - **A plain `transferFrom` to the router is lost.** It skips the receiver hook, so the router never learns where to send the
   token, and it has no owner and no rescue. The app only ever uses `safeTransferFrom`.
 - **The router** has no owner, storage, approvals or upgrade; it never holds a token past the call that delivered it,
@@ -102,8 +104,9 @@ address, or, when `block.timestamp > deadline`, reverts the whole transfer: the 
 - **The app trusts one build:** before every retirement it compares the deployment's router code with
   `RETIREMENT_ROUTER_CODEHASH` (`src/migration/retirement-router.ts`; solc 0.8.38, EVM cancun, optimizer off, pinned
   in `protocol/gateway/eth/foundry.toml`). `npm run deploy:router` deploys that build and checks it.
-- **A token sent by hand straight to a retirement address** still counts (attesters read its balance), but has no
-  deadline: if it lands after the route's migration was settled, it has no successor.
+- **Never send a token by hand straight to a retirement address.** It counts if it lands while its migration is registered and
+  not settled, because attesters read the balance. But it has no deadline, and nothing checks first that it can be claimed:
+  if the migration was never registered before the route closed, or is settled, it has no successor and cannot come back.
 - **Shared Storefront copies are minted first** (Codex review of 31012d2, C1). A creator "holds" the copies of their
   token they have not minted yet, and a transfer of them mints them inside itself with the transfer's data, which the
   Storefront keeps as the token's URI: the router's destination and deadline would replace the token's metadata link
@@ -158,6 +161,8 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    the block's hash and timestamp, the balance at it, and the outflow search (step 6) each come from both. A
    disagreement, or either provider failing, signs nothing. One faulty provider can stop a statement but cannot
    shape one. Independence is operational: different URLs on the same upstream are not two providers.
+   The service does not start with two URLs of one company, except on a local chain, and clients do not count such an
+   attester. It cannot see two companies that resell one upstream: that is the operator's to know.
 3. **Read the balance at that block,** from both providers.
    - ERC-721: `ownerOf(token_id)`, where a revert counts as 0 (a provider failure does not).
    - ERC-1155: `balanceOfBatch([holder], [token_id])`, which must fit in 64 bits. Not `balanceOf`: on the Shared
@@ -171,6 +176,10 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    - **How:** check that no `Transfer`, `TransferSingle` or `TransferBatch` log of the contract names the holder as
      `from` for this token, from the first transfer into the address up to the finalized block at signing time
      (not only up to `block_number`, so a later move is caught too).
+   - **Where a service starts looking** (`fromBlock`): a block that was final before the first route on the contract was opened.
+     An outflow before that cannot matter: no claim could have come before it, and the balance is read after it. Earlier is
+     always safe, later never. A statement about a block before `fromBlock` is refused, and the service neither starts nor
+     calls itself healthy while `fromBlock` is after either provider's finalized block (§23).
    - **Both providers must show one.** A log only one of them returns is a disagreement (step 2): nothing is signed and
      nothing is recorded, so a faulty provider cannot stop a migration for good (§18, E2).
    - **Why:** only a privileged party (§2) can make such a log. Its existence means the monotonic basis is broken.
@@ -453,8 +462,8 @@ limited by the program:
   while it waited does not come back with it.
 - **The answer to a hostile proposal** is an upgrade, by the other multisig. Its time lock must be shorter than the claim window,
   and is (24 hours by default, `RELEASE_TIME_LOCK`). Until then every registered migration can still be claimed.
-- **What is left:** it can pause every route for as long as it holds the admin, which stops claims and loses none, and add
-  sources, which changes no existing route. No instruction changes the admin, so replacing it takes an upgrade too.
+- **What is left:** it can pause every route, withdraw every honest proposal and remove attesters for as long as it holds the
+  admin, which stops claims and loses none, and add sources, which changes no existing route. No instruction changes the admin, so replacing it takes an upgrade too.
 
 **On mainnet there are two multisigs,** not one: the upgrade authority's, with the time lock, and the admin's, without
 (`protocol/gateway/deploy/release.ts`, rehearsed with `npm run release:rehearsal`).
@@ -750,3 +759,25 @@ Found by our own read of the service before the next audit. No signature could b
 
 Each was reproduced on the code before, the first on the published `5d5fc7c`, and both against the Docker image after. Tests:
 `src/test/attester-service.test.ts`. A flood of well-formed requests is for the proxy in front to limit (the service's README).
+
+## 23. What Grok's audit of `7deeb9a` changed (2026-12-04)
+
+Grok audited the public repository again: the program, the router, the attester service and the client, and ran all its tests. It
+confirmed M-1, M-2 and the attesters' wait, and found no way to mint a successor without a balance the current attesters signed, or
+the same copy twice. No program changed. Its four findings, two Medium and two Low:
+
+- **The client could be used without its checks** (1 and 2, Medium). `retireTransaction` encoded a retirement with no check of its
+  deadline against the claim window, and none that a Shared Storefront transfer mints nothing. The app made both before every
+  retirement, in a file that is not public, so it never offered one that failed them. Anyone else using the client could have
+  left them out. Now `prepareRetirement` is the way to get a retirement to sign, and the app uses it too (§3).
+- **A search for outflows that found nothing because there was nothing to search** (3, Low). With `fromBlock` after the finalized
+  head the attester passed every check and signed, with the outflow rule off. It is refused at the start, in the health check and
+  for each statement. Grok asks for the contract's creation block; §4 says why the first route's opening is enough.
+- **Two URLs of one provider were reported, and accepted** (4, Low). The service compared whole host names and only said so in its
+  health answer. It does not start now, and clients do not count an attester that says so (§4).
+- **Corrected:** §3 said a token sent by hand "still counts". It says now when that is false, and not to do it.
+- **Unchanged:** the program sets no longest claim window. The one who deploys chooses it, and the release script sets seven days. A
+  window too large to add to a time fails the settlement and never lets one through early.
+
+Tests: `retire-check.gateway.test.ts` (a whole migration through `prepareRetirement`, and every refusal), `attester-service.test.ts`,
+`attester-corroboration.test.ts` and `attester-api.test.ts`.

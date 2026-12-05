@@ -98,30 +98,27 @@ export interface EvmTransactionRequest {
 }
 
 /**
- * The retirement: `from` sends `quantity` of the token to the retirement router (GATEWAY-SPEC §3) with the standard's
- * safe transfer, naming its retirement address and a deadline `retireDeadlineSeconds` after `ethereumNow`. The router
- * forwards it in the same transaction, or, if it reaches the chain after the deadline, reverts it: the token stays put.
- * `ethereumNow` is the source chain's latest block time, never this computer's clock, which can be set to anything
- * (`retirementDeadline` in retire-check.ts checks the result against the settlement boundary).
+ * Encodes a retirement, and checks nothing: to retire, call `prepareRetirement` (retire-check.ts), which returns this only
+ * once everything the claim needs is in place. `from` sends `quantity` of the token to the retirement router (GATEWAY-SPEC
+ * §3) with the standard's safe transfer, naming its retirement address and the deadline. The router forwards it in the
+ * same transaction, or, if it reaches the chain after the deadline, reverts it: the token stays put.
  */
-export function retireTransaction(
+export function encodeRetirement(
   d: MigrationDeployment,
   route: DeploymentRoute,
   from: Address,
   recipient: PublicKey,
   tokenId: bigint,
   quantity: bigint,
-  ethereumNow: bigint,
-): EvmTransactionRequest & { deadline: bigint } {
-  const retirement = retirementAddressFor(d, route, recipient, tokenId);
-  const deadline = ethereumNow + BigInt(d.ethereum.retireDeadlineSeconds);
-  const forward = routerData(retirement, deadline);
+  deadline: bigint,
+): EvmTransactionRequest {
+  const forward = routerData(retirementAddressFor(d, route, recipient, tokenId), deadline);
   const router = d.ethereum.retirementRouter;
   const data =
     route.standard === "ERC-721"
       ? encodeFunctionData({ abi: ERC721_ABI, functionName: "safeTransferFrom", args: [from, router, tokenId, forward] })
       : encodeFunctionData({ abi: ERC1155_ABI, functionName: "safeTransferFrom", args: [from, router, tokenId, quantity, forward] });
-  return { chainId: BigInt(d.ethereum.chainId), from: getAddress(from), to: route.contract, data, value: 0n, deadline };
+  return { chainId: BigInt(d.ethereum.chainId), from: getAddress(from), to: route.contract, data, value: 0n };
 }
 
 /** A test mint, for test contracts anyone may mint from. Test networks only. */

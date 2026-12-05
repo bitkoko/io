@@ -3,6 +3,9 @@
 // undone, so a stale or wrong deployment file, a paused or closed route, metadata the Gateway does not hold, more
 // copies than the token allows, or too few attesters for this source must refuse here, not at the claim.
 //
+// `prepareRetirement` runs all of them and returns the transaction to sign; `retirementStillSafe` runs them again just
+// before the wallet signs it. Nothing else here or in flow.ts is a way to retire (Grok's audit of 7deeb9a).
+//
 // These checks stop a bad start; they cannot keep a route open until the claim. That is the route's claim window
 // (GATEWAY-SPEC §8): once retired while open, a holder can claim until the route is sealed.
 import { PublicKey } from "@solana/web3.js";
@@ -11,7 +14,7 @@ import { readyAttesters } from "./attester-api";
 import { claimLimitProblem } from "./claim-limits";
 import { isRetirementRouter } from "./retirement-router";
 import { approvedPiece, sourceOf, type DeploymentRoute } from "./deployment";
-import { gatewayExpectation, migrationStatus, type FlowDeps } from "./flow";
+import { encodeRetirement, gatewayExpectation, migrationStatus, type EvmTransactionRequest, type FlowDeps } from "./flow";
 import { metadataLeafHash, verifyMerkleProof } from "./gateway-encoding";
 import { gatewayAddresses, gatewayProgram } from "./gateway-program";
 import { readRouteCollection } from "./route-collection";
@@ -70,7 +73,7 @@ export async function chainClocks(flow: FlowDeps): Promise<ChainClocks> {
  */
 export function retirementDeadline(clocks: ChainClocks, deadlineSeconds: number): { deadline: bigint } | { reason: string } {
   const deadline = clocks.ethereumNow + BigInt(deadlineSeconds);
-  const earliestSettlement = BigInt(clocks.solanaNow + clocks.claimWindow);
+  const earliestSettlement = BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow);
   if (deadline >= earliestSettlement) {
     return {
       reason:
@@ -212,4 +215,47 @@ export async function retirementBlocker(
     };
   }
   return null;
+}
+
+export interface Retirement {
+  route: DeploymentRoute;
+  /** The Ethereum wallet that holds the token and will sign. */
+  from: Address;
+  /** The Solana wallet its successor is for. */
+  recipient: PublicKey;
+  tokenId: bigint;
+  quantity: bigint;
+}
+
+export interface PreparedRetirement {
+  transaction: EvmTransactionRequest;
+  /** The last second, by Ethereum's clock, at which the router still forwards it. */
+  deadline: bigint;
+}
+
+/**
+ * The retirement to sign, or why there is none. It is returned only when nothing stands in the way of its claim: every
+ * check of `retirementBlocker`, with the wallet that signs, and a deadline before any settlement could be made.
+ */
+export async function prepareRetirement(flow: FlowDeps, r: Retirement): Promise<PreparedRetirement | RetirementBlocker> {
+  if (r.quantity < 1n || (r.route.standard === "ERC-721" && r.quantity !== 1n)) return { reason: `${r.quantity} of token ${r.tokenId} cannot be retired.`, param: "quantity" };
+  // The clocks first: the route is seen open after them, so it closes no sooner than the Solana time they give.
+  const clocks = await chainClocks(flow);
+  const blocker = await retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from });
+  if (blocker) return blocker;
+  const timed = retirementDeadline(clocks, flow.deployment.ethereum.retireDeadlineSeconds);
+  if ("reason" in timed) return { reason: timed.reason, param: "route" };
+  return { transaction: encodeRetirement(flow.deployment, r.route, r.from, r.recipient, r.tokenId, r.quantity, timed.deadline), deadline: timed.deadline };
+}
+
+/**
+ * Why a prepared retirement must not be signed any more, or null. A route can be paused or closed, attesters go down, or
+ * the deadline pass, between preparing it and the wallet signing it.
+ */
+export async function retirementStillSafe(flow: FlowDeps, r: Retirement, deadline: bigint): Promise<RetirementBlocker | null> {
+  const clocks = await chainClocks(flow);
+  // By the source chain's clock (a block after it would be refused), never this computer's.
+  if (clocks.ethereumNow >= deadline) return { reason: "This retirement's deadline has passed on Ethereum, so the router would refuse it. Review it again.", param: "route" };
+  if (deadline >= BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow)) return { reason: "This retirement could land after a settlement of its migration. Review it again.", param: "route" };
+  return retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from });
 }

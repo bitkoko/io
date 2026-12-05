@@ -65,12 +65,12 @@ describe("collecting signatures", () => {
   afterEach(() => vi.useRealTimers());
 
   /** Two attesters in a Gateway's set, whose signatures take `signingMs` to come. */
-  function slowAttesters(signingMs: number) {
+  function slowAttesters(signingMs: number, health: { chainId?: string; providersDistinct?: boolean } = {}) {
     const keys = [Keypair.generate(), Keypair.generate()];
     const program = Keypair.generate().publicKey;
     const genesisHash = Keypair.generate().publicKey;
-    const gateway: GatewayExpectation = { programId: program, genesisHash: genesisHash.toBytes(), chainId: 1n, threshold: 2, attesters: keys.map((k) => k.publicKey.toBytes()) };
-    const source = { chainId: 1n, contract: "0x495f947276749Ce646f68AC8c248420045cb7b5e", standard: "ERC-721", tokenId: 42n } as const;
+    const gateway: GatewayExpectation = { programId: program, genesisHash: genesisHash.toBytes(), chainId: BigInt(health.chainId ?? 1), threshold: 2, attesters: keys.map((k) => k.publicKey.toBytes()) };
+    const source = { chainId: gateway.chainId, contract: "0x495f947276749Ce646f68AC8c248420045cb7b5e", standard: "ERC-721", tokenId: 42n } as const;
     const request = { route: Keypair.generate().publicKey, recipient: Keypair.generate().publicKey, source };
     const holder = retirementAddressV2({ genesisHash: gateway.genesisHash, gatewayProgram: program.toBytes() }, { kind: "migrate", target: request.route.toBytes() }, request.recipient.toBytes(), source);
     const statement: BalanceStatement = { ...source, holder, quantity: 1n, blockNumber: 100n, blockHash: `0x${"ab".repeat(32)}`, blockTimestamp: 1_730_000_000n, nextBlockTimestamp: 0n };
@@ -78,7 +78,7 @@ describe("collecting signatures", () => {
     const answer = (url: URL) => {
       const key = keys[Number(url.hostname.slice(1))];
       const publicKey = key.publicKey.toBase58();
-      if (url.pathname === "/v1/health") return { api: ATTESTER_API, publicKey, chainId: "1", gateway: { programId: program.toBase58(), genesisHash: genesisHash.toBase58() }, finalizedBlock: "100", sources: [], incidents: 0, providersDistinct: true };
+      if (url.pathname === "/v1/health") return { api: ATTESTER_API, publicKey, chainId: "1", gateway: { programId: program.toBase58(), genesisHash: genesisHash.toBase58() }, finalizedBlock: "100", sources: [], incidents: 0, providersDistinct: true, ...health };
       return { statement: statementToWire(statement), digest, publicKey, signature: bytesToHex(ed25519.sign(hexToBytes(digest), key.secretKey.slice(0, 32))) };
     };
     const fetcher = ((url: URL, init: RequestInit) =>
@@ -95,6 +95,11 @@ describe("collecting signatures", () => {
     const collected = slowAttesters(60_000)();
     await vi.advanceTimersByTimeAsync(61_000);
     expect(await collected).toMatchObject({ ok: true, signatures: { length: 2 } });
+  });
+
+  it("counts no attester that reads Ethereum through one provider, except on a local chain (Grok's audit of 7deeb9a)", async () => {
+    expect(await slowAttesters(0, { providersDistinct: false })()).toMatchObject({ ok: false, reason: expect.stringContaining("the Gateway needs 2"), outcomes: [{ ok: false, reason: expect.stringContaining("through one provider") }, { ok: false }] });
+    expect(await slowAttesters(0, { providersDistinct: false, chainId: "31337" })()).toMatchObject({ ok: true, signatures: { length: 2 } });
   });
 
   it("does not wait for ever", async () => {

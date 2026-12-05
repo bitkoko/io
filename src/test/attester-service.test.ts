@@ -1,4 +1,5 @@
-// The attester service against a stranger on the internet: no request, however malformed or slow, may stop it. Its
+// The attester service against a stranger on the internet: no request, however malformed or slow, may stop it. And against
+// its own configuration: it does not start with one that would make what it signs mean less. Its
 // Ethereum side is replaced here; protocol/gateway/test-bed/attester-service.gateway.test.ts runs it on real chains.
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -9,7 +10,7 @@ import { ed25519 } from "@noble/curves/ed25519";
 import { Keypair } from "@solana/web3.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AttesterClient } from "@/migration/attester";
-import { parseConfig, startAttester, type RunningAttester } from "../../protocol/gateway/attester/service";
+import { parseConfig, providerOf, startAttester, type RunningAttester } from "../../protocol/gateway/attester/service";
 
 const MAX_IN_FLIGHT = 4;
 const gateway = { programId: Keypair.generate().publicKey.toBase58(), genesisHash: Keypair.generate().publicKey.toBase58() };
@@ -37,23 +38,28 @@ afterAll(() => {
   process.off("unhandledRejection", note);
   rmSync(dir, { recursive: true, force: true });
 });
-beforeEach(async () => {
-  unhandled.length = 0;
+const providers = { primaryRpc: "https://eth.one.example/v2/key", secondaryRpc: "https://eth.two.example/v3/key" };
+function start(o: { ethereum?: Record<string, string>; fromBlock?: string; secondary?: typeof client } = {}) {
   const seed = ed25519.utils.randomPrivateKey();
   const config = parseConfig({
     listen: { host: "127.0.0.1", port: 0 },
     keyFile: "unused",
     dataDir: join(dir, "data"),
-    ethereum: { chainId: "1", primaryRpc: "http://127.0.0.1:1", secondaryRpc: "http://localhost:1" },
+    ethereum: { chainId: "1", ...providers, ...o.ethereum },
     gateway,
-    sources: [{ contract, standard: "ERC-721", fromBlock: "0" }],
+    sources: [{ contract, standard: "ERC-721", fromBlock: o.fromBlock ?? "0" }],
     maxInFlight: MAX_IN_FLIGHT,
   });
-  attester = await startAttester(config, {
+  return startAttester(config, {
     signer: { publicKey: ed25519.getPublicKey(seed), sign: async (message) => ed25519.sign(message, seed) },
-    clients: { primary: client, secondary: client },
+    clients: { primary: client, secondary: o.secondary ?? client },
+    lookStandsMs: 0,
     log: () => {},
   });
+}
+beforeEach(async () => {
+  unhandled.length = 0;
+  attester = await start();
 });
 afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.destroy();
@@ -104,4 +110,28 @@ describe("the attester service, from a stranger", () => {
     await once(socket, "close", { signal: AbortSignal.timeout(20_000) });
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 25_000);
+});
+
+describe("the attester service, badly configured (Grok's audit of 7deeb9a)", () => {
+  it("does not start with two URLs of one provider, except on a local chain", async () => {
+    await expect(start({ ethereum: { secondaryRpc: "https://other.one.example/v2/key2" } })).rejects.toThrow("Both Ethereum providers are one.example");
+    const local = await start({ ethereum: { chainId: "31337", primaryRpc: "http://127.0.0.1:8545", secondaryRpc: "http://localhost:8545" }, secondary: { ...client, getChainId: async () => 31337 } as typeof client }).catch((e: Error) => e);
+    // The stand-in chain says it is chain 1, so it gets as far as that: past the check of the URLs.
+    expect(local).toMatchObject({ message: expect.stringContaining("reads chain 1, not 31337") });
+  });
+
+  it("tells providers apart by their own name, not by the endpoint's", () => {
+    expect(providerOf("https://eth-mainnet.g.alchemy.com/v2/key")).toBe("alchemy.com");
+    expect(providerOf("https://shape-mainnet.g.alchemy.com:8443/v2/another")).toBe("alchemy.com");
+    expect(providerOf("https://mainnet.infura.io./v3/key")).toBe("infura.io");
+    for (const here of ["http://127.0.0.1:8545", "http://localhost:8546", "http://[::1]:8545", "http://127.1.2.3", "http://eth.localhost"]) expect(providerOf(here)).toBe("this machine");
+    expect(providerOf("http://10.0.0.5:8545")).not.toBe(providerOf("http://10.1.0.5:8545"));
+  });
+
+  it("does not start when its search for outflows would begin after a provider's last final block", async () => {
+    await expect(start({ fromBlock: "101" })).rejects.toThrow("The primary Ethereum provider has finalized block 100, and the search of 0x00000000000000000000000000000000000000AA's logs is set to start after it, at block 101");
+    await (await start({ fromBlock: "100" })).close();
+    const behind = { ...client, getBlock: async () => ({ ...block, number: 99n }) } as unknown as typeof client;
+    await expect(start({ fromBlock: "100", secondary: behind })).rejects.toThrow("The secondary Ethereum provider has finalized block 99");
+  });
 });

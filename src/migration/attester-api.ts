@@ -16,6 +16,8 @@ import { balanceStatementDigest, retirementAddressV2, type BalanceStatement, typ
 export const ATTESTER_API = "bitkoko-attester-v1";
 /** The most signatures one `record_statement` transaction carries (GATEWAY-SPEC §12). */
 export const MAX_SIGNATURES_PER_RECORD = 6;
+/** A development chain (anvil, hardhat), the only one an attester may read through a single provider. */
+export const LOCAL_CHAIN_ID = 31337n;
 const U64_MAX = (1n << 64n) - 1n;
 const U256_MAX = (1n << 256n) - 1n;
 const STANDARDS: SourceStandard[] = ["ERC-721", "ERC-1155"];
@@ -73,7 +75,7 @@ export interface AttesterHealth {
   finalizedBlock: string;
   sources: { contract: Address; standard: SourceStandard }[];
   incidents: number;
-  /** Whether the two Ethereum providers are on different hosts (§4 requires two independent providers). */
+  /** Whether the two Ethereum URLs are two providers' (§4). An attester starts without that on a local chain only. */
   providersDistinct: boolean;
 }
 
@@ -312,6 +314,7 @@ export async function readyAttesters(endpoints: string[], gateway: GatewayExpect
         if (h.gateway.programId !== gateway.programId.toBase58()) return { url, ok: false as const, reason: `It serves another Gateway program (${h.gateway.programId}).` };
         if (!same(new PublicKey(h.gateway.genesisHash).toBytes(), gateway.genesisHash)) return { url, ok: false as const, reason: "It serves another Solana cluster (genesis hash)." };
         if (BigInt(h.chainId) !== gateway.chainId) return { url, ok: false as const, reason: `It reads chain ${h.chainId}, not ${gateway.chainId}.` };
+        if (!h.providersDistinct && gateway.chainId !== LOCAL_CHAIN_ID) return { url, ok: false as const, reason: "It reads Ethereum through one provider, so nothing it signs was confirmed by a second." };
         if (!gateway.attesters.some((a) => same(a, key))) return { url, ok: false as const, reason: `Its key ${h.publicKey} is not in the Gateway's attester set.` };
         return { url, ok: true as const, index, health: h, key };
       } catch (e) {

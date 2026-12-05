@@ -2,7 +2,7 @@
 // block header, so a faulty primary could fabricate a balance or hide an outflow. Now the finality, the balance and
 // the outflow search are read from both, and any disagreement or failure signs nothing.
 import { describe, expect, it, vi } from "vitest";
-import { ContractFunctionExecutionError, ContractFunctionRevertedError, parseAbi } from "viem";
+import { ContractFunctionExecutionError, ContractFunctionRevertedError, parseAbi, type Address } from "viem";
 import { readBalanceStatement, type AttesterClient } from "@/migration/attester";
 import type { SourceToken } from "@/migration/gateway-encoding";
 
@@ -72,5 +72,13 @@ describe("an attester's two providers", () => {
     expect(await read(provider({ read: reverted }), provider({ read: reverted }), erc721)).toMatchObject({ ok: true, statement: { quantity: 0n } });
     const down = () => Promise.reject(new Error("fetch failed"));
     await expect(read(provider(), provider({ read: down }), erc721)).rejects.toThrow("fetch failed");
+  });
+
+  it("say nothing about a block before the one their search for outflows starts at (was: an empty search, and a signature)", async () => {
+    const asked = { source: erc1155, holder: holder as Address, outflowFrom: 101n };
+    const [a, b] = [provider({ outflow: true }), provider({ outflow: true })];
+    expect(await readBalanceStatement(asClient(a), asClient(b), asked)).toEqual({ ok: false, reason: "Block 100 is before block 101, where the search for outflows starts, so nothing can be said about it." });
+    // From the block itself on, the search is made, and finds the outflow.
+    expect(await readBalanceStatement(asClient(a), asClient(b), { ...asked, outflowFrom: 100n })).toMatchObject({ ok: false, incident: true });
   });
 });
