@@ -11,6 +11,6 @@
     "programId": "DWTwJNJjRdnKXsWmjmYAS764GynVJssWq97WrCXkAiAf",
     "genesisHash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
   },
-  "sources": [{ "contract": "0x495f947276749Ce646f68AC8c248420045cb7b5e", "standard": "ERC-1155", "fromBlock": "<an Ethereum block that was final before the first route on it was opened>" }],
+  "sources": [{ "contract": "0x495f947276749Ce646f68AC8c248420045cb7b5e", "standard": "ERC-1155", "fromBlock": "11374506" }],
   "maxInFlight": 16
 }

@@ -7,7 +7,7 @@ import { hexToBytes, parseAbi, type Address, type PublicClient } from "viem";
 import { balanceStatementDigest, type BalanceStatement, type SourceToken } from "./gateway-encoding";
 import { sameAddress } from "./shared-storefront";
 
-export type AttesterClient = Pick<PublicClient, "getBlock" | "readContract" | "getLogs">;
+export type AttesterClient = Pick<PublicClient, "getBlock" | "readContract" | "getLogs" | "getCode">;
 
 const TOKEN_ABI = parseAbi([
   "function ownerOf(uint256 tokenId) view returns (address)",
@@ -156,6 +156,26 @@ export async function outflowSearchProblem(client: AttesterClient, source: Pick<
   } catch {
     return `could not search ${source.contract}'s logs from block ${from}`;
   }
+}
+
+/**
+ * Why `from` starts the outflow search on `contract` too late, or null. The search reaches back to the contract's creation,
+ * so every privileged move of every copy is inside it: a block that was final before the contract's first route opened is not
+ * enough, since the program accepts a collection whose key was known before its route, and with it the retirement address
+ * (Grok's audit of b7f35cf). So the contract must have had no code at the block before `from`. A start at block 0 needs no
+ * check; any later one needs a provider that keeps old state.
+ */
+export async function searchStartProblem(client: AttesterClient, contract: Address, from: bigint): Promise<string | null> {
+  if (from === 0n) return null;
+  let code: string | undefined;
+  try {
+    code = await client.getCode({ address: contract, blockNumber: from - 1n });
+  } catch {
+    return `could not say whether ${contract} existed at block ${from - 1n}, the block before its search for outflows starts. That needs a provider that keeps old state; or set fromBlock to 0`;
+  }
+  return code && code !== "0x"
+    ? `has ${contract}'s code at block ${from - 1n}, so a search for outflows that starts at block ${from} would miss whatever moved before it. Set fromBlock to the block that created the contract, or earlier`
+    : null;
 }
 
 /**

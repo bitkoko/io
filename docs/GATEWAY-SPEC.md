@@ -87,14 +87,16 @@ address, or, when `block.timestamp > deadline`, reverts the whole transfer: the 
   broadcast or included at any later time, after a "nothing arrived" statement had settled its migration (§8), and
   then never be claimable (Codex review of 1889b20, S1). With the router, a retirement lands by its deadline or never.
 - **The deadline comes from the chains' clocks, never the user's computer** (which can be set to anything): it is
-  the source chain's latest block time plus `retireDeadlineSeconds`, and the app offers the retirement only if it is
-  before Solana's time now plus the claim window, the earliest a settlement could be accepted (the route is still
-  open, so it closes no sooner). That is the same comparison the program makes (an Ethereum statement's block time
-  against a Solana-counted cutoff), so it holds however the two chains' clocks drift. Just before the wallet signs,
-  an approval whose deadline the source chain has reached is refused. `retireDeadlineSeconds` is a day on mainnet,
-  against a seven-day window.
+  the source chain's latest block time plus `retireDeadlineSeconds`, and the app offers the retirement only if it falls
+  at least a tenth of the claim window before Solana's time now plus the claim window, the earliest a settlement could be
+  accepted (the route is still open, so it closes no sooner). That is the same comparison the program makes (an Ethereum
+  statement's block time against a Solana-counted cutoff), so it holds however the two chains' clocks drift; the tenth
+  covers an RPC node that answers from a slot behind, and a clock's step (§24). A deployment whose
+  `retireDeadlineSeconds` leaves less than that tenth is refused. Just before the wallet signs, an approval whose deadline
+  the source chain has reached is refused. `retireDeadlineSeconds` is a day on mainnet, against a seven-day window.
 - **One way to retire.** `prepareRetirement` (`src/migration/retire-check.ts`) runs every check and returns the transaction
-  only when all pass; `retirementStillSafe` runs them again just before the wallet signs. `encodeRetirement` only encodes.
+  only when all pass; `retirementStillSafe` runs them again just before the wallet signs, and refuses unless the transaction
+  is that retirement's own bytes, field for field. Nothing else encodes a retirement, and the encoder is not exported (§24).
 - **A plain `transferFrom` to the router is lost.** It skips the receiver hook, so the router never learns where to send the
   token, and it has no owner and no rescue. The app only ever uses `safeTransferFrom`.
 - **The router** has no owner, storage, approvals or upgrade; it never holds a token past the call that delivered it,
@@ -161,8 +163,10 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    the block's hash and timestamp, the balance at it, and the outflow search (step 6) each come from both. A
    disagreement, or either provider failing, signs nothing. One faulty provider can stop a statement but cannot
    shape one. Independence is operational: different URLs on the same upstream are not two providers.
-   The service does not start with two URLs of one company, except on a local chain, and clients do not count such an
-   attester. It cannot see two companies that resell one upstream: that is the operator's to know.
+   The service does not start with two URLs of one company, and clients do not count such an attester. Every way of writing
+   this machine is one provider (loopback names and addresses, `0.0.0.0`, IPv4 inside IPv6, trailing dots), allowed only for
+   the local chain 31337; a company's other domains are folded in where they are known (§24). It cannot see two companies
+   that resell one upstream: that is the operator's to know.
 3. **Read the balance at that block,** from both providers.
    - ERC-721: `ownerOf(token_id)`, where a revert counts as 0 (a provider failure does not).
    - ERC-1155: `balanceOfBatch([holder], [token_id])`, which must fit in 64 bits. Not `balanceOf`: on the Shared
@@ -176,10 +180,12 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    - **How:** check that no `Transfer`, `TransferSingle` or `TransferBatch` log of the contract names the holder as
      `from` for this token, from the first transfer into the address up to the finalized block at signing time
      (not only up to `block_number`, so a later move is caught too).
-   - **Where a service starts looking** (`fromBlock`): a block that was final before the first route on the contract was opened.
-     An outflow before that cannot matter: no claim could have come before it, and the balance is read after it. Earlier is
-     always safe, later never. A statement about a block before `fromBlock` is refused, and the service neither starts nor
-     calls itself healthy while `fromBlock` is after either provider's finalized block (§23).
+   - **Where a service starts looking** (`fromBlock`): the block that created the contract, or earlier, so every privileged
+     move of every copy is inside the search. A block final before the first route opened is not enough: the program accepts
+     a collection whose key was known before its route, and with it the retirement address, so a privileged move out of that
+     address could come before the route (§24). The service does not start unless both providers say the contract had no
+     code at the block before `fromBlock` (0 needs no check). A statement about a block before `fromBlock` is refused, and
+     the service neither starts nor calls itself healthy while `fromBlock` is after either provider's finalized block (§23).
    - **Both providers must show one.** A log only one of them returns is a disagreement (step 2): nothing is signed and
      nothing is recorded, so a faulty provider cannot stop a migration for good (§18, E2).
    - **Why:** only a privileged party (§2) can make such a log. Its existence means the monotonic basis is broken.
@@ -772,7 +778,7 @@ the same copy twice. No program changed. Its four findings, two Medium and two L
   left them out. Now `prepareRetirement` is the way to get a retirement to sign, and the app uses it too (§3).
 - **A search for outflows that found nothing because there was nothing to search** (3, Low). With `fromBlock` after the finalized
   head the attester passed every check and signed, with the outflow rule off. It is refused at the start, in the health check and
-  for each statement. Grok asks for the contract's creation block; §4 says why the first route's opening is enough.
+  for each statement. Grok asked for the contract's creation block; §24 adopts it.
 - **Two URLs of one provider were reported, and accepted** (4, Low). The service compared whole host names and only said so in its
   health answer. It does not start now, and clients do not count an attester that says so (§4).
 - **Corrected:** §3 said a token sent by hand "still counts". It says now when that is false, and not to do it.
@@ -781,3 +787,30 @@ the same copy twice. No program changed. Its four findings, two Medium and two L
 
 Tests: `retire-check.gateway.test.ts` (a whole migration through `prepareRetirement`, and every refusal), `attester-service.test.ts`,
 `attester-corroboration.test.ts` and `attester-api.test.ts`.
+
+## 24. What Grok's audit of `b7f35cf` changed (2026-12-05)
+
+Grok checked the fixes of §23 and ran every test. It confirmed both Medium findings closed for a caller who uses
+`prepareRetirement` and then `retirementStillSafe`, the order of the clock reads and the route check, and the Storefront
+mint check. No program changed. Four Low findings, all fixed:
+
+- **A margin before settlement** (1). The client required a retirement's deadline to fall one second before the earliest
+  settlement, and a deployment's span one second short of the window. A route read from an RPC node a slot behind the time,
+  or a clock's step, could close that second. It must now fall a tenth of the claim window before (most of a day on the
+  release's week; a second on the test bed's ten), and a deployment that leaves less is refused, also when settling (§3).
+- **The search must reach back to the contract's creation** (3). `fromBlock` was "a block final before the first route opened",
+  and the service accepted any block up to the finalized head. Grok showed why that is not enough: a collection key known before
+  its route makes the retirement address known too, and a shared proxy's move out of it before `fromBlock` was never seen. The
+  service now asks both providers for the contract's code at the block before `fromBlock` and does not start if it was there
+  (§4, step 6). The Storefront's is block 11374506, checked on mainnet: no code at 11374505.
+- **More ways to write one provider** (4). `localhost.`, `[::ffff:127.0.0.1]` and `0.0.0.0` each passed as a second provider for
+  `127.0.0.1`, and `alchemyapi.io` for `alchemy.com`. They are one now; one node on this machine is allowed only for the local
+  chain, 31337, not any URL whose chain says 31337 (§4, step 2).
+- **The check before signing did not look at what is signed** (4b). `retirementStillSafe` took a retirement and a deadline, and the
+  bytes to sign were a separate value: bytes with a later deadline, or for another recipient or token, could pass. It now takes
+  the prepared transaction and refuses unless it is that retirement's own encoding, and the encoder is no longer exported (§3).
+- **Kept:** a search that starts at the finalized head is still allowed when the contract was created there. With the creation
+  check, an earlier contract cannot start there.
+
+Tests: `retirement-deadline.test.ts` (the margin), `retirement-bytes.test.ts` (bytes told apart), `attester-service.test.ts` (the
+creation check and Grok's host pairs) and `retire-check.gateway.test.ts` (the margin and other bytes, on the two chains).

@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519";
 import { PublicKey } from "@solana/web3.js";
 import { bytesToHex, createPublicClient, getAddress, hexToBytes, http, type Address } from "viem";
-import { outflowSearchProblem, readBalanceStatement, type AttesterClient } from "../../../src/migration/attester";
+import { outflowSearchProblem, readBalanceStatement, searchStartProblem, type AttesterClient } from "../../../src/migration/attester";
 import {
   ATTESTER_API,
   decimal,
@@ -30,7 +30,7 @@ import { balanceStatementDigest, retirementAddressV2, type SourceStandard } from
 export interface SourceConfig {
   contract: Address;
   standard: SourceStandard;
-  /** Where the outflow search starts: a block final before the contract's first route was opened (§4). Earlier is always safe, later never. */
+  /** Where the outflow search starts: the block that created the contract, or earlier (§4). The service refuses a later one. */
   fromBlock: bigint;
 }
 
@@ -60,14 +60,38 @@ const rpcUrl = (value: unknown, what: string): string => {
   return url.toString();
 };
 
+/** Names one company serves endpoints under, besides its own (Grok's audit of b7f35cf). */
+const SAME_COMPANY: Record<string, string> = { "alchemyapi.io": "alchemy.com", "quiknode.pro": "quicknode.com", "p2pify.com": "chainstack.com" };
+/** Second-level names under a country's domain that are not anyone's own: example.co.uk is example's, not co.uk's. */
+const PUBLIC_SECOND_LEVEL = new Set(["ac", "co", "com", "edu", "gov", "net", "or", "org", "ne", "go"]);
+
+/** A host as `new URL` writes it, with an IPv4 address inside IPv6 written as itself: [::ffff:7f00:1] is 127.0.0.1. */
+function plainHost(url: string): string {
+  const host = new URL(url).hostname.replace(/\.+$/, "");
+  const embedded = /^\[::(?:ffff:)?([0-9a-f]{1,4}):([0-9a-f]{1,4})\]$/.exec(host);
+  if (!embedded) return host;
+  const [hi, lo] = [parseInt(embedded[1], 16), parseInt(embedded[2], 16)];
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
+}
+
+/** Whether a plain host reaches this machine: its names, 127/8, 0.0.0.0, ::1 and ::. */
+const isThisMachine = (host: string) =>
+  host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "0.0.0.0" || host === "[::1]" || host === "[::]";
+
 /**
- * Whose provider an RPC URL is: its host without the name's own part, so two endpoints of one company count as one, and so do
- * two names of this machine. It cannot see two companies that resell one upstream; that stays the operator's to know.
+ * Whose provider an RPC URL is: its registrable name, without the endpoint's own part, so two endpoints of one company count
+ * as one, and so does every way of writing this machine. Trailing dots and ports do not make another provider. A company's
+ * other names are folded in where they are known (SAME_COMPANY); two companies that resell one upstream, or a name this does
+ * not know, stay the operator's to know.
  */
 export function providerOf(url: string): string {
-  const host = new URL(url).hostname;
-  if (host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127\./.test(host)) return "this machine";
-  return host.startsWith("[") || /^[\d.]+$/.test(host) ? host : host.replace(/\.$/, "").split(".").slice(-2).join(".");
+  const host = plainHost(url);
+  if (isThisMachine(host)) return "this machine";
+  if (host.startsWith("[") || /^[\d.]+$/.test(host)) return host;
+  const labels = host.split(".");
+  const keep = labels.length > 2 && labels.at(-1)!.length === 2 && PUBLIC_SECOND_LEVEL.has(labels.at(-2)!) ? 3 : 2;
+  const name = labels.slice(-keep).join(".");
+  return SAME_COMPANY[name] ?? name;
 }
 
 /** Reads a config file's JSON, refusing anything malformed or missing. Numbers that can exceed 2^53 are strings. */
@@ -216,10 +240,13 @@ const redact = (e: unknown) => (e instanceof Error ? ((e as { shortMessage?: str
 
 export async function startAttester(config: AttesterConfig, options: StartOptions = {}): Promise<RunningAttester> {
   const log = options.log ?? ((line: string) => console.log(line));
-  // Two URLs of one provider are one provider: its mistake, or its lie, would be confirmed by itself (§4; Grok's audit of 7deeb9a).
+  // Two URLs of one provider are one provider: its mistake, or its lie, would be confirmed by itself (§4; Grok's audits of
+  // 7deeb9a and b7f35cf). One is allowed only for a local test chain on this machine.
   const provider = providerOf(config.ethereum.primaryRpc);
   const providersDistinct = provider !== providerOf(config.ethereum.secondaryRpc);
-  if (!providersDistinct && config.ethereum.chainId !== LOCAL_CHAIN_ID) throw new Error(`Both Ethereum providers are ${provider}. An attester needs two independent ones.`);
+  if (!providersDistinct && !(provider === "this machine" && config.ethereum.chainId === LOCAL_CHAIN_ID)) {
+    throw new Error(`Both Ethereum providers are ${provider}. An attester needs two independent ones${provider === "this machine" ? " (one node on this machine is allowed only for the local chain, 31337)" : ""}.`);
+  }
   const signer = options.signer ?? keyFileSigner(config.keyFile);
   const publicKey = new PublicKey(signer.publicKey);
   const primary = options.clients?.primary ?? createPublicClient({ transport: http(config.ethereum.primaryRpc, { timeout: 15_000 }) });
@@ -230,6 +257,16 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   for (const [i, id] of chains.entries()) {
     if (BigInt(id) !== config.ethereum.chainId) throw new Error(`The ${i ? "secondary" : "primary"} Ethereum provider reads chain ${id}, not ${config.ethereum.chainId}.`);
   }
+
+  // Each source's search for outflows starts at its contract's creation or earlier, by both providers' account.
+  const late = await Promise.all(
+    config.sources.flatMap((s) => [["primary", primary] as const, ["secondary", secondary] as const].map(async ([which, client]) => {
+      const problem = await searchStartProblem(client, s.contract, s.fromBlock);
+      return problem && `The ${which} Ethereum provider ${problem}.`;
+    })),
+  );
+  const tooLate = late.filter(Boolean);
+  if (tooLate.length) throw new Error(tooLate.join(" "));
 
   mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   const incidentsFile = join(config.dataDir, "incidents.jsonl");

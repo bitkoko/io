@@ -12,7 +12,6 @@ import type { StatementSignature } from "./attester";
 import { copiesPerClaim } from "./claim-limits";
 import { approvedPiece, sourceOf, type DeploymentPiece, type DeploymentRoute, type MigrationDeployment } from "./deployment";
 import { balanceStatementDigest, retirementAddressV2, type BalanceStatement } from "./gateway-encoding";
-import { routerData } from "./retirement-router";
 import { mintedBalance } from "./storefront-mint";
 import { attesterEpoch, claimInstructions, gatewayAddresses, gatewayProgram, MAX_STATEMENT_AGE_SECONDS, recordStatementInstructions, settleInstruction } from "./gateway-program";
 
@@ -26,12 +25,10 @@ export interface FlowDeps {
 
 const ERC721_ABI = parseAbi([
   "function ownerOf(uint256 tokenId) view returns (address)",
-  "function safeTransferFrom(address from, address to, uint256 tokenId, bytes data)",
   "function mint(address to, uint256 tokenId)",
 ]);
 const ERC1155_ABI = parseAbi([
   "function balanceOf(address account, uint256 id) view returns (uint256)",
-  "function safeTransferFrom(address from, address to, uint256 id, uint256 value, bytes data)",
   "function mint(address to, uint256 id, uint256 amount)",
 ]);
 
@@ -95,30 +92,6 @@ export interface EvmTransactionRequest {
   to: Address;
   data: Hex;
   value: bigint;
-}
-
-/**
- * Encodes a retirement, and checks nothing: to retire, call `prepareRetirement` (retire-check.ts), which returns this only
- * once everything the claim needs is in place. `from` sends `quantity` of the token to the retirement router (GATEWAY-SPEC
- * §3) with the standard's safe transfer, naming its retirement address and the deadline. The router forwards it in the
- * same transaction, or, if it reaches the chain after the deadline, reverts it: the token stays put.
- */
-export function encodeRetirement(
-  d: MigrationDeployment,
-  route: DeploymentRoute,
-  from: Address,
-  recipient: PublicKey,
-  tokenId: bigint,
-  quantity: bigint,
-  deadline: bigint,
-): EvmTransactionRequest {
-  const forward = routerData(retirementAddressFor(d, route, recipient, tokenId), deadline);
-  const router = d.ethereum.retirementRouter;
-  const data =
-    route.standard === "ERC-721"
-      ? encodeFunctionData({ abi: ERC721_ABI, functionName: "safeTransferFrom", args: [from, router, tokenId, forward] })
-      : encodeFunctionData({ abi: ERC1155_ABI, functionName: "safeTransferFrom", args: [from, router, tokenId, quantity, forward] });
-  return { chainId: BigInt(d.ethereum.chainId), from: getAddress(from), to: route.contract, data, value: 0n };
 }
 
 /** A test mint, for test contracts anyone may mint from. Test networks only. */

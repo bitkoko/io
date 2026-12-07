@@ -23,10 +23,11 @@ npm run attester -- serve protocol/gateway/attester/attester.local.json
 the claim window has passed and anyone has sent `apply_attesters` (§9). Only a new Gateway's first attesters need no wait. Copy
 `attester.example.json` to `attester.local.json` (gitignored) and fill it in: the Gateway's program ID and the
 cluster's genesis hash, two Ethereum providers, and the reviewed contracts, each with its `fromBlock`. **The two providers must be
-two companies' that do not share an upstream.** The service does not start with two URLs of one (a local chain excepted).
-**`fromBlock` is an Ethereum block that was final before the first route on that contract was opened.** Earlier is always safe, later
-never: what left a retirement address before it is not seen (§4, step 6). The service does not start while it is after either
-provider's finalized block. **Both providers must keep logs back to that block:** every statement searches them. Some public
+two companies' that do not share an upstream.** The service does not start with two URLs of one, however written (one node on this
+machine is allowed for the local chain, 31337, only). **`fromBlock` is the block that created that contract, or an earlier one**
+(the Shared Storefront's is 11374506): what left a retirement address before it is not seen (§4, step 6). The service asks both
+providers for the contract's code at the block before it and does not start if it was there, so both must keep old state (0 needs
+no check). **Both providers must keep logs back to that block:** every statement searches them. Some public
 ones drop old logs or allow too few requests. The service makes that search at the start, and for its health check at most
 every five minutes: it does not start if it fails, and the app offers no retirement while it fails. Relative paths are read from the config file's folder. The key file, `attester-data/` and
 `*.local.json` are gitignored.

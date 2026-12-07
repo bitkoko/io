@@ -37,7 +37,7 @@ import {
   settleInstruction,
 } from "@/migration/gateway-program";
 import { routeCollectionPlugins } from "@/migration/route-collection";
-import { chainClocks, registrationFinal } from "@/migration/retire-check";
+import { chainClocks, registrationFinal, settlementMargin } from "@/migration/retire-check";
 import { retirementAddressFor, type FlowDeps } from "@/migration/flow";
 import type { DeploymentRoute } from "@/migration/deployment";
 import { anvil, CHAIN_ID, client, finalize, second } from "./evm";
@@ -460,18 +460,19 @@ export async function registrationFinalized(flow: FlowDeps, route: DeploymentRou
 }
 
 /**
- * Waits until a retirement prepared now gets its deadline at least `margin` seconds before the earliest settlement
- * (retire-check.ts). anvil mines each test transaction in a block of its own and, when they come faster than one a
- * second, dates each a second after the last, so a burst of transactions runs its clock seconds ahead of Solana's
- * (Ethereum's twelve-second slots never do). The app's strict check then rightly refuses, so a test that expects a
- * retirement to be offered first waits for Solana's clock to catch up, instead of the check being loosened (Codex
+ * Waits until a retirement prepared now gets its deadline at least `margin` seconds before the earliest settlement, one
+ * second more than the app asks (retire-check.ts). anvil mines each test transaction in a block of its own and, when they
+ * come faster than one a second, dates each a second after the last, so a burst of transactions runs its clock seconds
+ * ahead of Solana's (Ethereum's twelve-second slots never do). The app's strict check then rightly refuses, so a test that
+ * expects a retirement to be offered first waits for Solana's clock to catch up, instead of the check being loosened (Codex
  * re-review of c791668). Tests of the refusals do not call it.
  */
-export async function clockMargin(flow: FlowDeps, margin = 2): Promise<void> {
+export async function clockMargin(flow: FlowDeps, margin?: number): Promise<void> {
   await eventually(async () => {
     const clocks = await chainClocks(flow);
+    const wanted = BigInt(margin ?? settlementMargin(clocks.claimWindow) + 1);
     const deadline = clocks.ethereumNow + BigInt(flow.deployment.ethereum.retireDeadlineSeconds);
-    const spare = BigInt(clocks.solanaNow + clocks.claimWindow) - deadline;
-    if (spare < BigInt(margin)) throw new Error(`A retirement prepared now would leave ${spare}s before the earliest settlement, not ${margin}s: anvil's clock is ahead of Solana's.`);
+    const spare = BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow) - deadline;
+    if (spare < wanted) throw new Error(`A retirement prepared now would leave ${spare}s before the earliest settlement, not ${wanted}s: anvil's clock is ahead of Solana's.`);
   }, 30_000);
 }

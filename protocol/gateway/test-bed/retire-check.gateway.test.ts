@@ -1,7 +1,8 @@
 // The Gateway client's way to retire (src/migration/retire-check.ts) on the two chains, with the attesters' real services:
 // `prepareRetirement` gives a transaction to sign only when everything its claim needs is in place, and `retirementStillSafe`
-// says whether that still holds just before it is signed. Each refusal here is of a retirement that would lose something:
-// the token, its successor, or the edition's metadata link on Ethereum (Grok's audit of 7deeb9a, findings 1 and 2).
+// says whether that still holds just before it is signed, for the very bytes to be signed. Each refusal here is of a retirement
+// that would lose something: the token, its successor, or the edition's metadata link on Ethereum (Grok's audits of 7deeb9a,
+// findings 1 and 2, and of b7f35cf).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,13 +10,13 @@ import { bytesToHex } from "@noble/hashes/utils";
 import { fetchAsset, mplCore } from "@metaplex-foundation/mpl-core";
 import { publicKey as umiKey } from "@metaplex-foundation/umi";
 import { createUmi } from "@metaplex-foundation/umi-bundle-defaults";
-import { Keypair, PublicKey } from "@solana/web3.js";
+import { Keypair, PublicKey, type Connection } from "@solana/web3.js";
 import type { PrivateKeyAccount } from "viem/accounts";
 import type { Address } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseDeployment, type DeploymentRoute, type MigrationDeployment } from "@/migration/deployment";
 import { claimTransactions, collectForClaim, type EvmTransactionRequest, type FlowDeps } from "@/migration/flow";
-import { prepareRetirement, retirementStillSafe, type PreparedRetirement, type Retirement } from "@/migration/retire-check";
+import { prepareRetirement, retirementStillSafe, settlementMargin, type PreparedRetirement, type Retirement } from "@/migration/retire-check";
 import { mintCapacity, mintFirstTransaction, storefrontUri } from "@/migration/storefront-mint";
 import { parseConfig, startAttester, writeKeyFile, type RunningAttester } from "../attester/service";
 import { CHAIN_ID, client, creator, deploy, ERC721, finalize, holder, read, REGISTRY, RETIRE_DEADLINE_SECONDS, ROUTER, send, STOREFRONT, storefrontId, TEMPLATE_URI, wallet } from "./evm";
@@ -46,6 +47,13 @@ const ahead = (seconds: bigint): FlowDeps => ({
       return args?.blockTag === "latest" ? { ...block, timestamp: block.timestamp + seconds } : block;
     }) as unknown as typeof client.getBlock,
   },
+});
+/** The same Solana, its block times `seconds` earlier: a node behind, or a clock that stepped back. */
+const solanaBehind = (seconds: number): FlowDeps => ({
+  ...flow,
+  connection: new Proxy(connection, {
+    get: (target, key) => (key === "getBlockTime" ? async (slot: number) => ((await target.getBlockTime(slot)) ?? 0) - seconds : Reflect.get(target, key, target)),
+  }) as Connection,
 });
 const retirement = (which: number, from: PrivateKeyAccount, tokenId: bigint, recipient: PublicKey, quantity = 1n): Retirement => ({ route: routes[which].entry, from: from.address, recipient, tokenId, quantity });
 async function register(which: number, tokenId: bigint, recipient: PublicKey) {
@@ -121,10 +129,10 @@ describe("a retirement to sign", () => {
     expect(await prepareRetirement(flow, r)).toMatchObject({ reason: expect.stringContaining("Register this migration on Solana first") });
     await register(0, 1n, recipient);
     await clockMargin(flow);
-    const { transaction, deadline } = prepared(await prepareRetirement(flow, r));
-    expect(deadline).toBeGreaterThan((await client.getBlock()).timestamp);
-    expect(await retirementStillSafe(flow, r, deadline)).toBeNull();
-    await sign(holder, transaction);
+    const p = prepared(await prepareRetirement(flow, r));
+    expect(p.deadline).toBeGreaterThan((await client.getBlock()).timestamp);
+    expect(await retirementStillSafe(flow, r, p)).toBeNull();
+    await sign(holder, p.transaction);
     await finalize();
 
     const signed = await collectForClaim(flow, r.route, recipient, 1n);
@@ -143,10 +151,10 @@ describe("a retirement to sign", () => {
     const r = retirement(0, holder, 2n, recipient);
     await clockMargin(flow);
     expect(await prepareRetirement(ahead(BigInt(CLAIM_WINDOW_SECONDS)), r)).toMatchObject({ reason: expect.stringContaining("too far apart") });
-    // A deadline just inside the window passes a comparison of the two numbers; with Ethereum's clock a few seconds ahead it is too long.
-    const close = { ...ahead(3n), deployment: changed({ retireDeadlineSeconds: CLAIM_WINDOW_SECONDS - 1 }).deployment };
-    expect(await prepareRetirement(close, r)).toMatchObject({ reason: expect.stringContaining("not before the earliest settlement") });
-    expect(await prepareRetirement(changed({ retireDeadlineSeconds: CLAIM_WINDOW_SECONDS }), r)).toMatchObject({ reason: expect.stringContaining("claim window") });
+    // A span that leaves the margin passes a comparison of the two numbers; with Ethereum's clock a few seconds ahead it is too long.
+    const close = { ...ahead(3n), deployment: changed({ retireDeadlineSeconds: CLAIM_WINDOW_SECONDS - settlementMargin(CLAIM_WINDOW_SECONDS) }).deployment };
+    expect(await prepareRetirement(close, r)).toMatchObject({ reason: expect.stringContaining("before the earliest settlement") });
+    expect(await prepareRetirement(changed({ retireDeadlineSeconds: CLAIM_WINDOW_SECONDS - settlementMargin(CLAIM_WINDOW_SECONDS) + 1 }), r)).toMatchObject({ reason: expect.stringContaining("a tenth of the window") });
   });
 
   it("is refused when its token would go to another contract, or too few attesters could sign for its claim", async () => {
@@ -176,19 +184,22 @@ describe("a retirement to sign", () => {
   });
 
   // Last: it closes the ERC-721 route.
-  it("is not safe to sign any more once its deadline has passed, or its route is closed", async () => {
+  it("is not safe to sign any more once its deadline has passed, or its route is closed, or as any other bytes", async () => {
     const recipient = Keypair.generate().publicKey;
     await register(0, 4n, recipient);
     const r = retirement(0, holder, 4n, recipient);
     await clockMargin(flow);
-    const { deadline } = prepared(await prepareRetirement(flow, r));
-    expect(await retirementStillSafe(ahead(BigInt(RETIRE_DEADLINE_SECONDS) + 1n), r, deadline)).toMatchObject({ reason: expect.stringContaining("deadline has passed") });
-    expect(await retirementStillSafe(flow, r, deadline + 3_600n)).toMatchObject({ reason: expect.stringContaining("after a settlement") });
+    const p = prepared(await prepareRetirement(flow, r));
+    expect(await retirementStillSafe(ahead(BigInt(RETIRE_DEADLINE_SECONDS) + 1n), r, p)).toMatchObject({ reason: expect.stringContaining("deadline has passed") });
+    expect(await retirementStillSafe(solanaBehind(CLAIM_WINDOW_SECONDS), r, p)).toMatchObject({ reason: expect.stringContaining("too close to a settlement") });
+    // The checks were made for these bytes and this deadline, and stand for nothing else (Grok's audit of b7f35cf, 4b).
+    expect(await retirementStillSafe(flow, r, { ...p, deadline: p.deadline + 3_600n })).toMatchObject({ reason: expect.stringContaining("is not this retirement") });
+    expect(await retirementStillSafe(flow, { ...r, recipient: Keypair.generate().publicKey }, p)).toMatchObject({ reason: expect.stringContaining("is not this retirement") });
+    expect(await retirementStillSafe(flow, { ...r, tokenId: 3n }, p)).toMatchObject({ reason: expect.stringContaining("is not this retirement") });
 
     const { route } = routes[0];
     await sendTx([await closeRouteIx(route, route.collectionAuthority.publicKey)], [route.collectionAuthority]);
     expect((await program.account.route.fetch(route.route)).closedAt.toNumber()).toBeGreaterThan(0);
-    const later = (await client.getBlock()).timestamp + BigInt(RETIRE_DEADLINE_SECONDS) - 1n;
-    expect(await retirementStillSafe(flow, r, later)).toMatchObject({ reason: expect.stringContaining("was closed by its creator") });
+    expect(await retirementStillSafe(flow, r, p)).toMatchObject({ reason: expect.stringContaining("was closed by its creator") });
   });
 });

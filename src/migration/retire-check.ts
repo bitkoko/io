@@ -4,19 +4,21 @@
 // copies than the token allows, or too few attesters for this source must refuse here, not at the claim.
 //
 // `prepareRetirement` runs all of them and returns the transaction to sign; `retirementStillSafe` runs them again just
-// before the wallet signs it. Nothing else here or in flow.ts is a way to retire (Grok's audit of 7deeb9a).
+// before the wallet signs it, on the very bytes it will sign. Nothing else here or in flow.ts encodes a retirement (Grok's
+// audits of 7deeb9a and b7f35cf).
 //
 // These checks stop a bad start; they cannot keep a route open until the claim. That is the route's claim window
 // (GATEWAY-SPEC §8): once retired while open, a holder can claim until the route is sealed.
 import { PublicKey } from "@solana/web3.js";
-import { getAddress, type Address } from "viem";
+import { encodeFunctionData, getAddress, parseAbi, type Address } from "viem";
 import { readyAttesters } from "./attester-api";
 import { claimLimitProblem } from "./claim-limits";
 import { isRetirementRouter } from "./retirement-router";
-import { approvedPiece, sourceOf, type DeploymentRoute } from "./deployment";
-import { encodeRetirement, gatewayExpectation, migrationStatus, type EvmTransactionRequest, type FlowDeps } from "./flow";
+import { approvedPiece, sourceOf, type DeploymentRoute, type MigrationDeployment } from "./deployment";
+import { gatewayExpectation, migrationStatus, retirementAddressFor, type EvmTransactionRequest, type FlowDeps } from "./flow";
 import { metadataLeafHash, verifyMerkleProof } from "./gateway-encoding";
 import { gatewayAddresses, gatewayProgram } from "./gateway-program";
+import { routerData } from "./retirement-router";
 import { readRouteCollection } from "./route-collection";
 import { mintCapacity } from "./storefront-mint";
 
@@ -64,8 +66,23 @@ export async function chainClocks(flow: FlowDeps): Promise<ChainClocks> {
 }
 
 /**
+ * How far before the earliest settlement a retirement's deadline must fall: a tenth of the claim window. It covers what the
+ * comparison of two clock readings cannot: an RPC node that answers the route from a slot behind the one the time came from,
+ * and a step of either chain's clock. On the release's seven-day window it is most of a day; on a test chain's window of
+ * seconds, one second (Grok's audit of b7f35cf).
+ */
+export const settlementMargin = (claimWindow: number): number => Math.max(1, Math.floor(claimWindow / 10));
+
+/** Why a deployment's retirement span is too long for this claim window, or null. */
+export function deadlineSpanProblem(spanSeconds: number, claimWindow: number): string | null {
+  const margin = settlementMargin(claimWindow);
+  if (spanSeconds + margin <= claimWindow) return null;
+  return `This deployment lets a retirement arrive up to ${spanSeconds} s after it is prepared, and the Gateway's claim window is ${claimWindow} s: a retirement must land at least ${margin} s (a tenth of the window) before any settlement could be made.`;
+}
+
+/**
  * The deadline a retirement prepared now carries, or why none is safe. It is the source chain's time plus the
- * deployment's span, and it must fall before the earliest moment a "nothing arrived" statement could settle this
+ * deployment's span, and it must fall a margin before the earliest moment a "nothing arrived" statement could settle this
  * migration: the route is still open, so it closes at Solana's time now at the earliest, and settles a claim window
  * after that. The program compares an Ethereum statement's block time with that Solana-counted cutoff, so the check is
  * made the same way: whatever this computer's clock says, and however far the two chains' clocks drift, a retirement
@@ -74,10 +91,11 @@ export async function chainClocks(flow: FlowDeps): Promise<ChainClocks> {
 export function retirementDeadline(clocks: ChainClocks, deadlineSeconds: number): { deadline: bigint } | { reason: string } {
   const deadline = clocks.ethereumNow + BigInt(deadlineSeconds);
   const earliestSettlement = BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow);
-  if (deadline >= earliestSettlement) {
+  const margin = BigInt(settlementMargin(clocks.claimWindow));
+  if (deadline + margin > earliestSettlement) {
     return {
       reason:
-        `A retirement prepared now could land as late as ${deadline} (Ethereum time), not before the earliest settlement at ${earliestSettlement} (Solana time plus the claim window). ` +
+        `A retirement prepared now could land as late as ${deadline} (Ethereum time), not ${margin} s before the earliest settlement at ${earliestSettlement} (Solana time plus the claim window). ` +
         "The chains' clocks are too far apart, or the deployment's deadline is too long. Nothing is offered.",
     };
   }
@@ -139,10 +157,8 @@ export async function retirementBlocker(
   if (!isRetirementRouter(await flow.eth.getCode({ address: router }))) {
     return { reason: `This app's retirement router ${router} is not the Gateway's router (its code differs, or there is none). Nothing is offered: a token sent there might not be forwarded.`, param: "route" };
   }
-  const window = (await program.account.config.fetch(at.config)).claimWindow.toNumber();
-  if (d.ethereum.retireDeadlineSeconds >= window) {
-    return { reason: `This deployment lets a retirement arrive up to ${d.ethereum.retireDeadlineSeconds} s after it is prepared, not less than the Gateway's ${window} s claim window, so a settlement could miss it. Nothing is offered.`, param: "route" };
-  }
+  const span = deadlineSpanProblem(d.ethereum.retireDeadlineSeconds, (await program.account.config.fetch(at.config)).claimWindow.toNumber());
+  if (span) return { reason: `${span} Nothing is offered.`, param: "route" };
 
   // The route holds its collection, so the Gateway can mint into it until the route is sealed.
   const collection = await readRouteCollection(flow.connection.rpcEndpoint, route.collection, route.route);
@@ -233,29 +249,77 @@ export interface PreparedRetirement {
   deadline: bigint;
 }
 
+const RETIRE_ABI = {
+  "ERC-721": parseAbi(["function safeTransferFrom(address from, address to, uint256 tokenId, bytes data)"]),
+  "ERC-1155": parseAbi(["function safeTransferFrom(address from, address to, uint256 id, uint256 value, bytes data)"]),
+};
+
+/**
+ * The retirement's transaction, and only here: `from` sends `quantity` of the token to the retirement router (GATEWAY-SPEC
+ * §3) with the standard's safe transfer, naming its retirement address and the deadline. The router forwards it in the same
+ * transaction, or, if it reaches the chain after the deadline, reverts it: the token stays put. It checks nothing, so it is
+ * not exported: bytes from it are either returned by `prepareRetirement` or compared by `retirementStillSafe`.
+ */
+function encodeRetirement(d: MigrationDeployment, r: Retirement, deadline: bigint): EvmTransactionRequest {
+  const forward = routerData(retirementAddressFor(d, r.route, r.recipient, r.tokenId), deadline);
+  const router = d.ethereum.retirementRouter;
+  const data =
+    r.route.standard === "ERC-721"
+      ? encodeFunctionData({ abi: RETIRE_ABI["ERC-721"], functionName: "safeTransferFrom", args: [r.from, router, r.tokenId, forward] })
+      : encodeFunctionData({ abi: RETIRE_ABI["ERC-1155"], functionName: "safeTransferFrom", args: [r.from, router, r.tokenId, r.quantity, forward] });
+  return { chainId: BigInt(d.ethereum.chainId), from: getAddress(r.from), to: r.route.contract, data, value: 0n };
+}
+
+/**
+ * Why `prepared.transaction` is not the retirement `r` with `prepared.deadline`, or null when it is, field for field. What
+ * is checked must be what is signed: other bytes with the same checks behind them could carry a later deadline, or another
+ * recipient or token that was never checked (Grok's audit of b7f35cf).
+ */
+export function retirementBytesProblem(d: MigrationDeployment, r: Retirement, prepared: PreparedRetirement): string | null {
+  const expected = encodeRetirement(d, r, prepared.deadline);
+  const t = prepared.transaction;
+  const differ = [
+    t.chainId !== expected.chainId && "chain",
+    getAddress(t.from) !== expected.from && "sender",
+    getAddress(t.to) !== getAddress(expected.to) && "contract",
+    t.data.toLowerCase() !== expected.data.toLowerCase() && "call",
+    t.value !== expected.value && "value",
+  ].filter(Boolean);
+  return differ.length ? `The transaction to sign is not this retirement: its ${differ.join(", ")} ${differ.length === 1 ? "differs" : "differ"}.` : null;
+}
+
+const quantityProblem = (r: Retirement): RetirementBlocker | null =>
+  r.quantity < 1n || (r.route.standard === "ERC-721" && r.quantity !== 1n) ? { reason: `${r.quantity} of token ${r.tokenId} cannot be retired.`, param: "quantity" } : null;
+
 /**
  * The retirement to sign, or why there is none. It is returned only when nothing stands in the way of its claim: every
- * check of `retirementBlocker`, with the wallet that signs, and a deadline before any settlement could be made.
+ * check of `retirementBlocker`, with the wallet that signs, and a deadline a margin before any settlement could be made.
  */
 export async function prepareRetirement(flow: FlowDeps, r: Retirement): Promise<PreparedRetirement | RetirementBlocker> {
-  if (r.quantity < 1n || (r.route.standard === "ERC-721" && r.quantity !== 1n)) return { reason: `${r.quantity} of token ${r.tokenId} cannot be retired.`, param: "quantity" };
+  const bad = quantityProblem(r);
+  if (bad) return bad;
   // The clocks first: the route is seen open after them, so it closes no sooner than the Solana time they give.
   const clocks = await chainClocks(flow);
   const blocker = await retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from });
   if (blocker) return blocker;
   const timed = retirementDeadline(clocks, flow.deployment.ethereum.retireDeadlineSeconds);
   if ("reason" in timed) return { reason: timed.reason, param: "route" };
-  return { transaction: encodeRetirement(flow.deployment, r.route, r.from, r.recipient, r.tokenId, r.quantity, timed.deadline), deadline: timed.deadline };
+  return { transaction: encodeRetirement(flow.deployment, r, timed.deadline), deadline: timed.deadline };
 }
 
 /**
- * Why a prepared retirement must not be signed any more, or null. A route can be paused or closed, attesters go down, or
- * the deadline pass, between preparing it and the wallet signing it.
+ * Why a prepared retirement must not be signed any more, or null. The transaction must be the retirement's own bytes, and a
+ * route can be paused or closed, attesters go down, or the deadline pass, between preparing it and the wallet signing it.
  */
-export async function retirementStillSafe(flow: FlowDeps, r: Retirement, deadline: bigint): Promise<RetirementBlocker | null> {
+export async function retirementStillSafe(flow: FlowDeps, r: Retirement, prepared: PreparedRetirement): Promise<RetirementBlocker | null> {
+  const bad = quantityProblem(r);
+  if (bad) return bad;
+  const bytes = retirementBytesProblem(flow.deployment, r, prepared);
+  if (bytes) return { reason: bytes, param: "route" };
   const clocks = await chainClocks(flow);
   // By the source chain's clock (a block after it would be refused), never this computer's.
-  if (clocks.ethereumNow >= deadline) return { reason: "This retirement's deadline has passed on Ethereum, so the router would refuse it. Review it again.", param: "route" };
-  if (deadline >= BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow)) return { reason: "This retirement could land after a settlement of its migration. Review it again.", param: "route" };
+  if (clocks.ethereumNow >= prepared.deadline) return { reason: "This retirement's deadline has passed on Ethereum, so the router would refuse it. Review it again.", param: "route" };
+  const earliestSettlement = BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow);
+  if (prepared.deadline + BigInt(settlementMargin(clocks.claimWindow)) > earliestSettlement) return { reason: "This retirement could land too close to a settlement of its migration. Review it again.", param: "route" };
   return retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from });
 }
