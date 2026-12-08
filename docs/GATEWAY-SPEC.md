@@ -171,8 +171,11 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    this machine is one provider (loopback names and addresses, `0.0.0.0`, IPv4 inside IPv6, trailing dots), allowed only for
    the local chain 31337; a company's other domains are folded in where they are known (§24). Names are looked up at the start
    and again at every look at what the providers can do: a name any of whose addresses is this machine is this machine
-   (`localtest.me`, `lvh.me`, `127.0.0.1.nip.io`), and `127.` counts only in an address (§25). It cannot see two companies
-   that resell one upstream, or one company behind two unrelated names: that is the operator's to know.
+   (`localtest.me`, `lvh.me`, `127.0.0.1.nip.io`), and `127.` counts only in an address (§25). This machine's addresses are
+   loopback and every address on its network interfaces, its LAN and public ones too, and each connection to a provider must
+   end on this machine exactly when the provider did at the start (§26). It cannot see two companies that resell one upstream,
+   one company behind two unrelated names, or this machine's node reached through address translation (a cloud's public
+   address, a container's own): that is the operator's to know.
 3. **Read the balance at that block,** from both providers.
    - ERC-721: `ownerOf(token_id)`, where a revert counts as 0 (a provider failure does not).
    - ERC-1155: `balanceOfBatch([holder], [token_id])`, which must fit in 64 bits. Not `balanceOf`: on the Shared
@@ -860,3 +863,32 @@ the prepared transaction, and finding 1 closed on the release's window, and five
 Tests: `attester-service.test.ts` (names looked up, the creation block exactly, a name that comes to resolve here),
 `retire-check.gateway.test.ts` (a route answered from an older slot, and one read through a connection left at finalized right
 after it closed), and the app's `migration-flow.test.ts` (the wallet gets only the hashed fields).
+
+## 26. What Grok's re-check of `40b1226` changed (2026-12-08)
+
+Grok checked the fixes of §25 and ran every test (74 unit, 77 end-to-end). It found the route read at the clock's slot closed,
+with no fixed floor needed under the margin; the reasoning about contracts cleared and created again sound, and the creation
+check closing the pruned-node hole; and `isThisMachineAddress` right for every way of writing loopback. One Low point. No program
+changed.
+
+- **This machine's other addresses** (Low). One node listening on all its addresses passed as two providers on any chain:
+  `127.0.0.1` beside the machine's LAN or public address, or the LAN address beside the public one, or a name for either. Only
+  loopback and `0.0.0.0` were this machine. Now every address on the machine's network interfaces is too, looked at again at
+  every look, so such a pair stops the service, or its signing, on any chain but 31337.
+- **A name that changes between the look and the call** (same point). The look and the HTTP client each looked a name up, so a
+  name could answer an address elsewhere at the look and this machine's at the call. Each provider's reads now go through its own
+  `fetch` (`providerFetch`), which checks the address the connection reached before anything is sent and again before an answer
+  is taken: it must be on this machine exactly when the provider was at the start, for as long as the service runs. A look that
+  finds a name has moved to or from this machine says so, and nothing is signed until the service is restarted. **Not adopted:**
+  pinning each provider to the addresses the look found. Providers behind a CDN change addresses, and the rule decides only
+  whether an address is this machine, so the class is what is held.
+- **Signing while the look says it cannot** (found while fixing it). A look that found a problem stopped health, which the app asks
+  first, but a statement asked for directly was still made. It waits on the same look now: what health says cannot be signed is not
+  signed.
+- **Left to the operator,** as before: two companies on one CDN address, one remote node behind two unrelated names, and this
+  machine's node reached through address translation, which no interface of its own shows: a cloud's 1:1 NAT public address, or a
+  container's own address.
+
+Tests: `attester-service.test.ts` (this machine's LAN, IPv6 and public addresses however written, a name for one of them; a
+statement refused while health is; a name that moves to this machine between looks; a connection that ends on the wrong side is
+refused before anything is sent).

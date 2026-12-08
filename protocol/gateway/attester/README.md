@@ -24,8 +24,11 @@ the claim window has passed and anyone has sent `apply_attesters` (§9). Only a 
 `attester.example.json` to `attester.local.json` (gitignored) and fill it in: the Gateway's program ID and the
 cluster's genesis hash, two Ethereum providers, and the reviewed contracts, each with its `fromBlock`. **The two providers must be
 two companies' that do not share an upstream.** The service does not start with two URLs of one, however written, and looks their
-names up: a name that leads to this machine (`localtest.me`, say) is this machine, and one node on this machine is allowed for the
-local chain, 31337, only. It looks again every few minutes and stops signing if a name has come to lead here. **`fromBlock` is the
+names up: a name that leads to this machine (`localtest.me`, say) is this machine, and so is every address on its network
+interfaces, its LAN and public ones too. One node on this machine is allowed for the local chain, 31337, only. It looks again every
+few minutes and stops signing if a name has come to lead here, and each connection must end on this machine exactly when its
+provider did at the start. A node on this machine reached through address translation (a cloud's public address, a container's
+own) is not seen as this machine: do not pair it with the same node's other address. **`fromBlock` is the
 block that created that contract, exactly, or 0** (the Shared Storefront's is 11374506): what left a retirement address before it
 is not seen (§4, step 6). The service asks both providers for the contract's code at the block before it and at it, and does not
 start unless it was not there and then was, so both must keep old state (0 needs no check). **Both providers must keep logs back to that block:** every statement searches them. Some public

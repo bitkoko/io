@@ -6,9 +6,11 @@
 // only about retirement addresses it derives itself, for contracts on its own reviewed list. The wire format and
 // the client that collects a threshold of signatures are in src/migration/attester-api.ts.
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { lookup } from "node:dns/promises";
-import { isIP, type AddressInfo } from "node:net";
+import { isIP, type AddressInfo, type Socket } from "node:net";
+import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519";
 import { PublicKey } from "@solana/web3.js";
@@ -95,17 +97,36 @@ function ipv6Groups(address: string): number[] | null {
   return groups.length === 8 ? groups : null;
 }
 
-/** Whether an IP address, without brackets, reaches this machine: 127/8, 0.0.0.0, ::1, ::, and the first two inside IPv6. */
-export function isThisMachineAddress(address: string): boolean {
-  if (isIP(address) === 4) return address.startsWith("127.") || address === "0.0.0.0";
-  const g = ipv6Groups(address);
-  if (!g || !g.slice(0, 5).every((x) => x === 0) || (g[5] !== 0 && g[5] !== 0xffff)) return false;
-  if (g[5] === 0 && g[6] === 0 && g[7] <= 1) return true; // :: and ::1
-  return isThisMachineAddress([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join("."));
+/**
+ * One way of writing an IP address, without brackets or a zone: IPv4 as itself, also inside IPv6 (::ffff:a.b.c.d, and the old
+ * ::a.b.c.d), and IPv6 as its eight groups. Null when it is not an address.
+ */
+function canonicalAddress(address: string): string | null {
+  const plain = bare(address).replace(/%.*$/, "");
+  if (isIP(plain) === 4) return plain;
+  const g = ipv6Groups(plain);
+  if (!g) return null;
+  const inside = g.slice(0, 5).every((x) => x === 0) && (g[5] === 0xffff || (g[5] === 0 && (g[6] !== 0 || g[7] > 1)));
+  return inside ? [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join(".") : g.map((x) => x.toString(16)).join(":");
+}
+
+/** Every address this machine's network interfaces have now, loopback, LAN, VPN and global ones alike. */
+export type MachineAddresses = () => string[];
+const systemAddresses: MachineAddresses = () => Object.values(networkInterfaces()).flatMap((list) => (list ?? []).map((i) => i.address));
+
+/**
+ * Whether an IP address reaches this machine: 127/8, 0.0.0.0, ::1, ::, those inside IPv6, and every address on one of its own
+ * network interfaces (`here`), so its LAN or public address and 127.0.0.1 are one node (Grok's re-check of 40b1226).
+ */
+export function isThisMachineAddress(address: string, here: readonly string[] = systemAddresses()): boolean {
+  const a = canonicalAddress(address);
+  if (a === null) return false;
+  if (a.startsWith("127.") || a === "0.0.0.0" || a === "0:0:0:0:0:0:0:0" || a === "0:0:0:0:0:0:0:1") return true;
+  return here.some((h) => canonicalAddress(h) === a);
 }
 
 /** Whether a plain host reaches this machine by its name or its address alone: 127. counts only in an address (Grok's audit of 3a15c10). */
-const isThisMachine = (host: string) => THIS_MACHINE_NAMES.has(host) || host.endsWith(".localhost") || isThisMachineAddress(bare(host));
+const isThisMachine = (host: string, here: readonly string[]) => THIS_MACHINE_NAMES.has(host) || host.endsWith(".localhost") || isThisMachineAddress(host, here);
 
 /**
  * Whose provider an RPC URL is: its registrable name, without the endpoint's own part, so two endpoints of one company count
@@ -113,9 +134,9 @@ const isThisMachine = (host: string) => THIS_MACHINE_NAMES.has(host) || host.end
  * other names are folded in where they are known (SAME_COMPANY); two companies that resell one upstream, or a name this does
  * not know, stay the operator's to know.
  */
-export function providerOf(url: string): string {
+export function providerOf(url: string, here: readonly string[] = systemAddresses()): string {
   const host = plainHost(url);
-  if (isThisMachine(host)) return "this machine";
+  if (isThisMachine(host, here)) return "this machine";
   if (isIP(bare(host))) return host;
   const labels = host.split(".");
   const keep = labels.length > 2 && labels.at(-1)!.length === 2 && PUBLIC_SECOND_LEVEL.has(labels.at(-2)!) ? 3 : 2;
@@ -132,8 +153,8 @@ const systemResolve: ResolveHost = async (host) => (await lookup(host, { all: tr
  * (localtest.me, lvh.me, 127.0.0.1.nip.io; Grok's audit of 3a15c10). Two companies can share an address, behind one CDN, so a
  * shared address does not make one provider; this machine's is the one that does.
  */
-export async function resolvedProviderOf(url: string, resolve: ResolveHost = systemResolve): Promise<string> {
-  const provider = providerOf(url);
+export async function resolvedProviderOf(url: string, resolve: ResolveHost = systemResolve, here: readonly string[] = systemAddresses()): Promise<string> {
+  const provider = providerOf(url, here);
   const host = plainHost(url);
   if (provider === "this machine" || isIP(bare(host))) return provider;
   let addresses: string[];
@@ -142,19 +163,76 @@ export async function resolvedProviderOf(url: string, resolve: ResolveHost = sys
   } catch {
     throw new Error(`${host} does not resolve here, so whose provider it is cannot be told.`);
   }
-  return addresses.some((a) => isThisMachineAddress(a)) ? "this machine" : provider;
+  return addresses.some((a) => isThisMachineAddress(a, here)) ? "this machine" : provider;
 }
 
 /**
  * Whether the two Ethereum providers are two, and why they cannot serve this chain when they are not: their mistake, or their
- * lie, would be confirmed by itself (§4; Grok's audits of 7deeb9a, b7f35cf and 3a15c10). One is allowed only for a local test
- * chain on this machine.
+ * lie, would be confirmed by itself (§4; Grok's audits of 7deeb9a, b7f35cf and 3a15c10, and its re-check of 40b1226). One is
+ * allowed only for a local test chain on this machine. `thisMachine` says, for each, whether it is on this machine.
  */
-export async function providersProblem(ethereum: AttesterConfig["ethereum"], resolve: ResolveHost = systemResolve): Promise<{ distinct: boolean; problem: string | null }> {
-  const [a, b] = await Promise.all([resolvedProviderOf(ethereum.primaryRpc, resolve), resolvedProviderOf(ethereum.secondaryRpc, resolve)]);
+export async function providersProblem(
+  ethereum: AttesterConfig["ethereum"],
+  resolve: ResolveHost = systemResolve,
+  addresses: MachineAddresses = systemAddresses,
+): Promise<{ distinct: boolean; thisMachine: [boolean, boolean]; problem: string | null }> {
+  const here = addresses();
+  const [a, b] = await Promise.all([resolvedProviderOf(ethereum.primaryRpc, resolve, here), resolvedProviderOf(ethereum.secondaryRpc, resolve, here)]);
   const distinct = a !== b;
-  if (distinct || (a === "this machine" && ethereum.chainId === LOCAL_CHAIN_ID)) return { distinct, problem: null };
-  return { distinct, problem: `Both Ethereum providers are ${a}. An attester needs two independent ones${a === "this machine" ? " (one node on this machine is allowed only for the local chain, 31337)" : ""}.` };
+  const thisMachine: [boolean, boolean] = [a === "this machine", b === "this machine"];
+  if (distinct || (a === "this machine" && ethereum.chainId === LOCAL_CHAIN_ID)) return { distinct, thisMachine, problem: null };
+  return { distinct, thisMachine, problem: `Both Ethereum providers are ${a}. An attester needs two independent ones${a === "this machine" ? " (one node on this machine is allowed only for the local chain, 31337)" : ""}.` };
+}
+
+/**
+ * A `fetch` for one provider's reads that takes an answer only over a connection whose far end is on this machine exactly when
+ * the provider was at the start (`thisMachine`). The HTTP client looks a name up again for each connection, apart from the look
+ * that judged it, so a name that came to answer with this machine's address, or this machine's name that came to answer with
+ * another's, would make one provider of two until the next look (Grok's re-check of 40b1226). The address checked is the one the
+ * connection reached, so the check holds for an address in the URL too, and for a connection kept open between requests.
+ */
+export function providerFetch(which: "primary" | "secondary", thisMachine: boolean, addresses: MachineAddresses = systemAddresses): typeof fetch {
+  const wrong = (socket: Socket | null) => {
+    const far = socket?.remoteAddress;
+    if (far === undefined) return `The ${which} Ethereum provider's connection has no far end to check. Nothing is read from it.`;
+    if (isThisMachineAddress(far, addresses()) === thisMachine) return null;
+    return `The ${which} Ethereum provider's connection reached ${far}, which is ${thisMachine ? "not " : ""}this machine; when the service started it was ${thisMachine ? "" : "not "}this machine. Nothing is read from it.`;
+  };
+  return (input, init = {}) =>
+    new Promise<Response>((resolve, reject) => {
+      if (init.body != null && typeof init.body !== "string") return reject(new Error("A provider's request body must be text."));
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+      const headers: Record<string, string> = {};
+      new Headers(init.headers).forEach((value, name) => (headers[name] = value));
+      const req = send(url, { method: init.method ?? "GET", headers, signal: init.signal ?? undefined }, (res) => {
+        const why = wrong(res.socket);
+        if (why) {
+          res.destroy();
+          return reject(new Error(why));
+        }
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("error", reject);
+        res.on("end", () => {
+          const answer = new Headers();
+          for (const [name, value] of Object.entries(res.headers)) for (const one of [value ?? []].flat()) answer.append(name, one);
+          const status = res.statusCode ?? 502;
+          resolve(new Response([101, 204, 205, 304].includes(status) ? null : Buffer.concat(chunks), { status, statusText: res.statusMessage, headers: answer }));
+        });
+      });
+      // Checked as soon as the connection is made, so nothing is sent to the wrong end either; the answer is checked again.
+      req.on("socket", (socket) => {
+        const check = () => {
+          const why = wrong(socket);
+          if (why) req.destroy(new Error(why));
+        };
+        if (socket.connecting) socket.once("connect", check);
+        else check();
+      });
+      req.on("error", reject);
+      req.end(init.body ?? undefined);
+    });
 }
 
 /** Reads a config file's JSON, refusing anything malformed or missing. Numbers that can exceed 2^53 are strings. */
@@ -243,6 +321,8 @@ export interface StartOptions {
   lookStandsMs?: number;
   /** Replaces the system's resolver for the providers' names (tests). */
   resolve?: ResolveHost;
+  /** Replaces the list of this machine's own addresses (tests). */
+  addresses?: MachineAddresses;
   /** One line per request; default the console. */
   log?: (line: string) => void;
 }
@@ -307,13 +387,18 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   const log = options.log ?? ((line: string) => console.log(line));
   // Two URLs of one provider are one provider, by name or by this machine's address.
   const resolve = options.resolve ?? systemResolve;
-  const providers = await providersProblem(config.ethereum, resolve);
+  const addresses = options.addresses ?? systemAddresses;
+  const providers = await providersProblem(config.ethereum, resolve, addresses);
   if (providers.problem) throw new Error(providers.problem);
   let providersDistinct = providers.distinct;
+  // Whether each is on this machine is settled here, for as long as the service runs: every connection is held to it.
+  const [primaryHere, secondaryHere] = providers.thisMachine;
   const signer = options.signer ?? keyFileSigner(config.keyFile);
   const publicKey = new PublicKey(signer.publicKey);
-  const primary = options.clients?.primary ?? createPublicClient({ transport: http(config.ethereum.primaryRpc, { timeout: 15_000 }) });
-  const secondary = options.clients?.secondary ?? createPublicClient({ transport: http(config.ethereum.secondaryRpc, { timeout: 15_000 }) });
+  const reader = (url: string, which: "primary" | "secondary", here: boolean) =>
+    createPublicClient({ transport: http(url, { timeout: 15_000, fetchFn: providerFetch(which, here, addresses) }) });
+  const primary = options.clients?.primary ?? reader(config.ethereum.primaryRpc, "primary", primaryHere);
+  const secondary = options.clients?.secondary ?? reader(config.ethereum.secondaryRpc, "secondary", secondaryHere);
 
   // Both providers must read the configured chain, or every statement would be about another chain.
   const chains = await Promise.all([primary.getChainId(), secondary.getChainId()]);
@@ -342,9 +427,14 @@ export async function startAttester(config: AttesterConfig, options: StartOption
   async function cannotSign(): Promise<string | null> {
     // The names again, at every look: one that has come to resolve to this machine since the start makes one provider of two.
     try {
-      const now = await providersProblem(config.ethereum, resolve);
+      const now = await providersProblem(config.ethereum, resolve, addresses);
       providersDistinct = now.distinct;
       if (now.problem) return `${now.problem} Nothing can be signed.`;
+      // Every connection is held to where each led at the start, so one that has moved could not be read: say why.
+      const moved = (["primary", "secondary"] as const).flatMap((which, i) =>
+        now.thisMachine[i] === providers.thisMachine[i] ? [] : [`the ${which} Ethereum provider's name now leads ${now.thisMachine[i] ? "to" : "away from"} this machine`],
+      );
+      if (moved.length) return `Since the service started, ${moved.join(", and ")}. Restart it to judge the providers again. Nothing can be signed.`;
     } catch (e) {
       return `${e instanceof Error ? e.message : "A provider's name does not resolve."} Nothing can be signed.`;
     }
@@ -465,6 +555,7 @@ export async function startAttester(config: AttesterConfig, options: StartOption
       else if (req.method === "GET" && path === "/v1/incidents") send(res, (status = 200), { incidents: [...incidents.values()] });
       else if (req.method === "POST" && path === "/v1/statements") {
         const body = await readBody(req);
+        await requireAble(); // what health says cannot be signed is not signed either
         send(res, (status = 200), await working(() => statement(body)));
       } else send(res, (status = 404), { error: "Not found. GET /v1/health, GET /v1/incidents, POST /v1/statements." });
     } catch (e) {

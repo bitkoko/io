@@ -4,8 +4,9 @@ The on-chain programs and contracts behind [bitkoko.io](https://bitkoko.io): NFT
 the Bins retire-and-redeem pilot, and Bin shares.
 
 > **Status.** An experiment, on devnet and Sepolia only. Nothing is deployed on mainnet, and the programs have **not**
-> been independently audited. An AI model (Grok) has audited this repository four times; what it found in the Gateway, and
-> how it was fixed, is in [`docs/GATEWAY-SPEC.md`](docs/GATEWAY-SPEC.md) §20, §23, §24 and §25. Do not use them with assets of value.
+> been independently audited. An AI model (Grok) has audited this repository four times and re-checked it once; what it found in
+> the Gateway, and how it was fixed, is in [`docs/GATEWAY-SPEC.md`](docs/GATEWAY-SPEC.md) §20 and §23–§26. Do not use them with
+> assets of value.
 
 ## What is here
 
