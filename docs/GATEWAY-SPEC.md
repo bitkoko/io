@@ -91,12 +91,16 @@ address, or, when `block.timestamp > deadline`, reverts the whole transfer: the 
   at least a tenth of the claim window before Solana's time now plus the claim window, the earliest a settlement could be
   accepted (the route is still open, so it closes no sooner). That is the same comparison the program makes (an Ethereum
   statement's block time against a Solana-counted cutoff), so it holds however the two chains' clocks drift; the tenth
-  covers an RPC node that answers from a slot behind, and a clock's step (§24). A deployment whose
+  covers a clock's step (§24). The route is read at the clock's commitment (confirmed) and refused unless the RPC node
+  answered it as of the clock's slot or later, so a route closed after the clock's reading is seen closed (§25). A deployment whose
   `retireDeadlineSeconds` leaves less than that tenth is refused. Just before the wallet signs, an approval whose deadline
   the source chain has reached is refused. `retireDeadlineSeconds` is a day on mainnet, against a seven-day window.
 - **One way to retire.** `prepareRetirement` (`src/migration/retire-check.ts`) runs every check and returns the transaction
   only when all pass; `retirementStillSafe` runs them again just before the wallet signs, and refuses unless the transaction
-  is that retirement's own bytes, field for field. Nothing else encodes a retirement, and the encoder is not exported (§24).
+  is that retirement's own bytes, field for field (§24). They are the only two that give out or take in a retirement's bytes;
+  the encoder is not exported, though its pieces are (`routerData`, `retirementAddressFor`, for tests), so bytes assembled
+  from those by hand pass neither check. The app's Gate sends only the bytes `retirementStillSafe` passed, and hands the wallet
+  a frozen copy of exactly the fields the approval's hash covers (§25).
 - **A plain `transferFrom` to the router is lost.** It skips the receiver hook, so the router never learns where to send the
   token, and it has no owner and no rescue. The app only ever uses `safeTransferFrom`.
 - **The router** has no owner, storage, approvals or upgrade; it never holds a token past the call that delivered it,
@@ -165,8 +169,10 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    shape one. Independence is operational: different URLs on the same upstream are not two providers.
    The service does not start with two URLs of one company, and clients do not count such an attester. Every way of writing
    this machine is one provider (loopback names and addresses, `0.0.0.0`, IPv4 inside IPv6, trailing dots), allowed only for
-   the local chain 31337; a company's other domains are folded in where they are known (§24). It cannot see two companies
-   that resell one upstream: that is the operator's to know.
+   the local chain 31337; a company's other domains are folded in where they are known (§24). Names are looked up at the start
+   and again at every look at what the providers can do: a name any of whose addresses is this machine is this machine
+   (`localtest.me`, `lvh.me`, `127.0.0.1.nip.io`), and `127.` counts only in an address (§25). It cannot see two companies
+   that resell one upstream, or one company behind two unrelated names: that is the operator's to know.
 3. **Read the balance at that block,** from both providers.
    - ERC-721: `ownerOf(token_id)`, where a revert counts as 0 (a provider failure does not).
    - ERC-1155: `balanceOfBatch([holder], [token_id])`, which must fit in 64 bits. Not `balanceOf`: on the Shared
@@ -180,11 +186,12 @@ digest = sha256(statement); each attester signs the 32-byte digest with ed25519
    - **How:** check that no `Transfer`, `TransferSingle` or `TransferBatch` log of the contract names the holder as
      `from` for this token, from the first transfer into the address up to the finalized block at signing time
      (not only up to `block_number`, so a later move is caught too).
-   - **Where a service starts looking** (`fromBlock`): the block that created the contract, or earlier, so every privileged
+   - **Where a service starts looking** (`fromBlock`): the block that created the contract, or 0, so every privileged
      move of every copy is inside the search. A block final before the first route opened is not enough: the program accepts
      a collection whose key was known before its route, and with it the retirement address, so a privileged move out of that
      address could come before the route (§24). The service does not start unless both providers say the contract had no
-     code at the block before `fromBlock` (0 needs no check). A statement about a block before `fromBlock` is refused, and
+     code at the block before `fromBlock` and has code at `fromBlock` (0 needs no check): a provider that answers "no code"
+     for old state it does not keep answers so at both, and is refused (§25). A statement about a block before `fromBlock` is refused, and
      the service neither starts nor calls itself healthy while `fromBlock` is after either provider's finalized block (§23).
    - **Both providers must show one.** A log only one of them returns is a disagreement (step 2): nothing is signed and
      nothing is recorded, so a faulty provider cannot stop a migration for good (§18, E2).
@@ -814,3 +821,42 @@ mint check. No program changed. Four Low findings, all fixed:
 
 Tests: `retirement-deadline.test.ts` (the margin), `retirement-bytes.test.ts` (bytes told apart), `attester-service.test.ts` (the
 creation check and Grok's host pairs) and `retire-check.gateway.test.ts` (the margin and other bytes, on the two chains).
+
+## 25. What Grok's audit of `3a15c10` changed (2026-12-07)
+
+Grok checked the fixes of §24 and ran every test (72 unit, 77 end-to-end). It found finding 4b closed for a caller who passes
+the prepared transaction, and finding 1 closed on the release's window, and five Low points. No program changed.
+
+- **The route read from a slot behind the clock's** (1). The clock came from a confirmed slot, and the route from whatever
+  commitment the caller's connection had: web3.js defaults to finalized, some seconds behind. A route closed in between could
+  look open, and a retirement be offered that lands after a settlement is allowed. On a seven-day window the tenth's margin
+  covers that; on a test chain's, one second does not. The route is now read at confirmed, and refused unless the RPC node
+  answered it as of the clock's slot or later (asked again for a few seconds, then nothing is offered). The app's own
+  connection was already confirmed, and the collection's state, read at confirmed, refused a closed route on the test bed even
+  before: the slot comparison is what is new. **Not adopted:** a fixed floor under the margin. With the slot compared, the
+  margin covers only a clock's step, and a floor of a slot, a block and the commitment gap would leave the test windows (ten
+  and thirty seconds) no span at all.
+- **Bytes the check never saw** (2). The library never signs; a caller who builds bytes from `routerData` and
+  `retirementAddressFor` instead of `prepareRetirement` passes neither check, and those stay exported for tests. §3 now says so
+  rather than that nothing else encodes a retirement. In the app, the Gate sends exactly the transaction it checked, frozen,
+  and its guarded EVM signer hands the wallet a frozen copy of the five fields the approval's hash covers, taken before the hash:
+  an EIP-7702 authorization list, gas or a fee riding along is dropped, and a change to the caller's object after the check
+  changes nothing sent.
+- **"No code" proves little** (3). The creation check took a provider's "0x" at the block before `fromBlock` as "not there
+  yet". A provider that answers "0x" for old state it does not keep passed it. The service now also requires code at `fromBlock`
+  itself, so `fromBlock` is the creation block exactly, or 0. The check found a wrong start in the testnet setup: the test
+  ERC-1155 was created a block after the ERC-721, and both searches started at the ERC-721's block. Each now starts at its own.
+  **Not adopted:** a search from genesis for a contract that was cleared and created again at its address. A cleared contract's
+  storage goes with it, so the balance a statement reads holds nothing of the earlier one's moves; since Dencun a contract can
+  be cleared only in the transaction that created it.
+- **Names for this machine** (4). `localtest.me` and `lvh.me` resolve to `127.0.0.1`, and Debian's `ip6-localhost` to `::1`,
+  but counted as providers of their own. The service now looks names up, at the start and at every look at what the providers
+  can do: a name any of whose addresses is this machine is this machine, so a pair with one stops the service, or its signing,
+  on any chain but 31337. `ip6-localhost`, `ip6-loopback` and `localhost.localdomain` are known by name. **Not adopted:** two
+  names that share an address counted as one provider. Companies behind one CDN share addresses.
+- **`127.` in a name** (5). `/^127\./` matched names too: `127.com` was this machine. It matches addresses only now, and a
+  name like `127.0.0.1.nip.io` is looked up.
+
+Tests: `attester-service.test.ts` (names looked up, the creation block exactly, a name that comes to resolve here),
+`retire-check.gateway.test.ts` (a route answered from an older slot, and one read through a connection left at finalized right
+after it closed), and the app's `migration-flow.test.ts` (the wallet gets only the hashed fields).

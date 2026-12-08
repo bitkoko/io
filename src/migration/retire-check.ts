@@ -4,8 +4,9 @@
 // copies than the token allows, or too few attesters for this source must refuse here, not at the claim.
 //
 // `prepareRetirement` runs all of them and returns the transaction to sign; `retirementStillSafe` runs them again just
-// before the wallet signs it, on the very bytes it will sign. Nothing else here or in flow.ts encodes a retirement (Grok's
-// audits of 7deeb9a and b7f35cf).
+// before the wallet signs it, on the very bytes it will sign: they are the only two that give out or take in a retirement's
+// bytes (Grok's audits of 7deeb9a and b7f35cf). The pieces stay exported for tests (`routerData`, `retirementAddressFor`),
+// so bytes assembled from them by hand pass neither check; the Gate sends only bytes `retirementStillSafe` passed.
 //
 // These checks stop a bad start; they cannot keep a route open until the claim. That is the route's claim window
 // (GATEWAY-SPEC §8): once retired while open, a holder can claim until the route is sealed.
@@ -50,6 +51,8 @@ export interface ChainClocks {
   solanaNow: number;
   /** The Gateway's claim window, in seconds. */
   claimWindow: number;
+  /** The confirmed slot `solanaNow` is the time of: the route must be read as of it or later. */
+  slot: number;
 }
 
 /** Both chains' clocks and the claim window, read from the chains, never from this computer's clock. */
@@ -58,18 +61,18 @@ export async function chainClocks(flow: FlowDeps): Promise<ChainClocks> {
   const [head, slot, config] = await Promise.all([
     flow.eth.getBlock({ blockTag: "latest" }),
     flow.connection.getSlot("confirmed"),
-    program.account.config.fetch(gatewayAddresses(program.programId).config),
+    program.account.config.fetch(gatewayAddresses(program.programId).config, "confirmed"),
   ]);
   const solanaNow = await flow.connection.getBlockTime(slot);
   if (solanaNow === null) throw new Error("Solana did not give the time of its latest block.");
-  return { ethereumNow: head.timestamp, solanaNow, claimWindow: config.claimWindow.toNumber() };
+  return { ethereumNow: head.timestamp, solanaNow, claimWindow: config.claimWindow.toNumber(), slot };
 }
 
 /**
- * How far before the earliest settlement a retirement's deadline must fall: a tenth of the claim window. It covers what the
- * comparison of two clock readings cannot: an RPC node that answers the route from a slot behind the one the time came from,
- * and a step of either chain's clock. On the release's seven-day window it is most of a day; on a test chain's window of
- * seconds, one second (Grok's audit of b7f35cf).
+ * How far before the earliest settlement a retirement's deadline must fall: a tenth of the claim window, for a step of either
+ * chain's clock. On the release's seven-day window it is most of a day; on a test chain's window of seconds, one second
+ * (Grok's audit of b7f35cf). A route read from a slot behind the clock's is not left to it: that read is refused
+ * (`routeAsOf`; Grok's audit of 3a15c10).
  */
 export const settlementMargin = (claimWindow: number): number => Math.max(1, Math.floor(claimWindow / 10));
 
@@ -102,6 +105,24 @@ export function retirementDeadline(clocks: ChainClocks, deadlineSeconds: number)
   return { deadline };
 }
 
+/** How many times to ask again for the route as of the clock's slot, a little under half a second apart. */
+const ROUTE_TRIES = 10;
+
+/**
+ * The route as Solana had it at `slot` or later, at the commitment the clock was read at (confirmed), whatever the caller's
+ * connection defaults to; or why it cannot be read so. Read from an older slot, or a finalized one, it could still show a route
+ * open that its creator closed after the clock's reading, and its settlement cutoff would be earlier than the deadline's check
+ * assumed (Grok's audit of 3a15c10).
+ */
+async function routeAsOf(program: ReturnType<typeof gatewayProgram>, routeKey: PublicKey, slot: number | undefined, wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))) {
+  for (let i = 0; i < ROUTE_TRIES; i++) {
+    if (i) await wait(400);
+    const { data, context } = await program.account.route.fetchNullableAndContext(routeKey, "confirmed");
+    if (slot === undefined || context.slot >= slot) return { account: data };
+  }
+  return { behind: true as const };
+}
+
 /** How long to wait for Solana to finalize a registration: it takes about 13 seconds. */
 const FINALITY_TRIES = 30;
 
@@ -129,15 +150,17 @@ export async function retirementBlocker(
   tokenId: bigint,
   quantity: bigint,
   recipient: PublicKey,
-  options: { registering?: boolean; holder?: Address } = {},
+  options: { registering?: boolean; holder?: Address; asOfSlot?: number } = {},
 ): Promise<RetirementBlocker | null> {
   const d = flow.deployment;
   const program = gatewayProgram(flow.connection);
   const at = gatewayAddresses(program.programId);
   const routeKey = new PublicKey(route.route);
 
-  // The route on chain is the deployment's: same address, collection and source.
-  const account = await program.account.route.fetchNullable(routeKey);
+  // The route on chain is the deployment's: same address, collection and source; read no earlier than the clocks were.
+  const read = await routeAsOf(program, routeKey, options.asOfSlot);
+  if ("behind" in read) return { reason: `Solana's RPC node answered for ${route.name}'s route only from a slot before the one its clock was read at, so whether the route is still open is not known. Nothing is offered; try again in a moment.`, param: "route" };
+  const account = read.account;
   if (!account) return { reason: `${route.name}'s route ${route.route} is not registered with this Gateway on chain, so nothing retired for it could be claimed.`, param: "route" };
   if (!at.route(new PublicKey(route.collection)).equals(routeKey) || account.collection.toBase58() !== route.collection) {
     return { reason: `${route.name}'s route and collection in this app's deployment do not match the chain. Nothing is offered until they do.`, param: "route" };
@@ -157,7 +180,7 @@ export async function retirementBlocker(
   if (!isRetirementRouter(await flow.eth.getCode({ address: router }))) {
     return { reason: `This app's retirement router ${router} is not the Gateway's router (its code differs, or there is none). Nothing is offered: a token sent there might not be forwarded.`, param: "route" };
   }
-  const span = deadlineSpanProblem(d.ethereum.retireDeadlineSeconds, (await program.account.config.fetch(at.config)).claimWindow.toNumber());
+  const span = deadlineSpanProblem(d.ethereum.retireDeadlineSeconds, (await program.account.config.fetch(at.config, "confirmed")).claimWindow.toNumber());
   if (span) return { reason: `${span} Nothing is offered.`, param: "route" };
 
   // The route holds its collection, so the Gateway can mint into it until the route is sealed.
@@ -298,9 +321,9 @@ const quantityProblem = (r: Retirement): RetirementBlocker | null =>
 export async function prepareRetirement(flow: FlowDeps, r: Retirement): Promise<PreparedRetirement | RetirementBlocker> {
   const bad = quantityProblem(r);
   if (bad) return bad;
-  // The clocks first: the route is seen open after them, so it closes no sooner than the Solana time they give.
+  // The clocks first: the route is seen open as of their slot or later, so it closes no sooner than the Solana time they give.
   const clocks = await chainClocks(flow);
-  const blocker = await retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from });
+  const blocker = await retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from, asOfSlot: clocks.slot });
   if (blocker) return blocker;
   const timed = retirementDeadline(clocks, flow.deployment.ethereum.retireDeadlineSeconds);
   if ("reason" in timed) return { reason: timed.reason, param: "route" };
@@ -321,5 +344,5 @@ export async function retirementStillSafe(flow: FlowDeps, r: Retirement, prepare
   if (clocks.ethereumNow >= prepared.deadline) return { reason: "This retirement's deadline has passed on Ethereum, so the router would refuse it. Review it again.", param: "route" };
   const earliestSettlement = BigInt(clocks.solanaNow) + BigInt(clocks.claimWindow);
   if (prepared.deadline + BigInt(settlementMargin(clocks.claimWindow)) > earliestSettlement) return { reason: "This retirement could land too close to a settlement of its migration. Review it again.", param: "route" };
-  return retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from });
+  return retirementBlocker(flow, r.route, r.tokenId, r.quantity, r.recipient, { holder: r.from, asOfSlot: clocks.slot });
 }

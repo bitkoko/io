@@ -159,23 +159,31 @@ export async function outflowSearchProblem(client: AttesterClient, source: Pick<
 }
 
 /**
- * Why `from` starts the outflow search on `contract` too late, or null. The search reaches back to the contract's creation,
- * so every privileged move of every copy is inside it: a block that was final before the contract's first route opened is not
- * enough, since the program accepts a collection whose key was known before its route, and with it the retirement address
- * (Grok's audit of b7f35cf). So the contract must have had no code at the block before `from`. A start at block 0 needs no
- * check; any later one needs a provider that keeps old state.
+ * Why `from` does not start the outflow search on `contract` at its creation, or null. The search reaches back to the
+ * contract's creation, so every privileged move of every copy is inside it: a block that was final before the contract's first
+ * route opened is not enough, since the program accepts a collection whose key was known before its route, and with it the
+ * retirement address (Grok's audit of b7f35cf). So the contract had no code at the block before `from`, and has code at `from`
+ * itself: a provider that answers "no code" for old state it does not keep answers so at both, and is refused, where the first
+ * answer alone would pass (Grok's audit of 3a15c10). A start at block 0 needs no check; any later one needs a provider that
+ * keeps old state.
+ *
+ * A contract cleared and created again at its address (a pre-Dencun SELFDESTRUCT, or one created and cleared in a single
+ * transaction since) starts again from empty storage, so the balance a statement reads holds nothing of the earlier one's
+ * moves, and the search starts at the later creation.
  */
 export async function searchStartProblem(client: AttesterClient, contract: Address, from: bigint): Promise<string | null> {
   if (from === 0n) return null;
-  let code: string | undefined;
+  const has = (code: string | undefined) => Boolean(code && code !== "0x");
+  let before: string | undefined;
+  let at: string | undefined;
   try {
-    code = await client.getCode({ address: contract, blockNumber: from - 1n });
+    [before, at] = await Promise.all([client.getCode({ address: contract, blockNumber: from - 1n }), client.getCode({ address: contract, blockNumber: from })]);
   } catch {
-    return `could not say whether ${contract} existed at block ${from - 1n}, the block before its search for outflows starts. That needs a provider that keeps old state; or set fromBlock to 0`;
+    return `could not say whether ${contract} existed at blocks ${from - 1n} and ${from}, where its search for outflows starts. That needs a provider that keeps old state; or set fromBlock to 0`;
   }
-  return code && code !== "0x"
-    ? `has ${contract}'s code at block ${from - 1n}, so a search for outflows that starts at block ${from} would miss whatever moved before it. Set fromBlock to the block that created the contract, or earlier`
-    : null;
+  if (has(before)) return `has ${contract}'s code at block ${from - 1n}, so a search for outflows that starts at block ${from} would miss whatever moved before it. Set fromBlock to the block that created the contract`;
+  if (!has(at)) return `has no code for ${contract} at block ${from}, so it cannot show that the contract was created there. Set fromBlock to the block that created the contract, with a provider that keeps old state; or set fromBlock to 0`;
+  return null;
 }
 
 /**

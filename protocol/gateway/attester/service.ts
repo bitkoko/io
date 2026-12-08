@@ -7,7 +7,8 @@
 // the client that collects a threshold of signatures are in src/migration/attester-api.ts.
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import { lookup } from "node:dns/promises";
+import { isIP, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519";
 import { PublicKey } from "@solana/web3.js";
@@ -74,9 +75,37 @@ function plainHost(url: string): string {
   return [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
 }
 
-/** Whether a plain host reaches this machine: its names, 127/8, 0.0.0.0, ::1 and ::. */
-const isThisMachine = (host: string) =>
-  host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "0.0.0.0" || host === "[::1]" || host === "[::]";
+/** Names that reach this machine wherever they are used: localhost and its forms, and the names Debian and Ubuntu give ::1. */
+const THIS_MACHINE_NAMES = new Set(["localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback"]);
+const bare = (host: string) => host.replace(/^\[|\]$/g, "");
+
+/** An IPv6 address's eight groups, or null when it is not one. */
+function ipv6Groups(address: string): number[] | null {
+  if (isIP(address) !== 6) return null;
+  let a = address.toLowerCase();
+  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(a);
+  if (v4) {
+    const [w, x, y, z] = v4.slice(1).map(Number);
+    a = `${a.slice(0, v4.index)}${((w << 8) | x).toString(16)}:${((y << 8) | z).toString(16)}`;
+  }
+  const [head, tail] = a.includes("::") ? a.split("::") : [a, undefined];
+  const h = head ? head.split(":") : [];
+  const t = tail ? tail.split(":") : [];
+  const groups = [...h, ...Array<string>(tail === undefined ? 0 : 8 - h.length - t.length).fill("0"), ...t].map((g) => parseInt(g, 16));
+  return groups.length === 8 ? groups : null;
+}
+
+/** Whether an IP address, without brackets, reaches this machine: 127/8, 0.0.0.0, ::1, ::, and the first two inside IPv6. */
+export function isThisMachineAddress(address: string): boolean {
+  if (isIP(address) === 4) return address.startsWith("127.") || address === "0.0.0.0";
+  const g = ipv6Groups(address);
+  if (!g || !g.slice(0, 5).every((x) => x === 0) || (g[5] !== 0 && g[5] !== 0xffff)) return false;
+  if (g[5] === 0 && g[6] === 0 && g[7] <= 1) return true; // :: and ::1
+  return isThisMachineAddress([g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join("."));
+}
+
+/** Whether a plain host reaches this machine by its name or its address alone: 127. counts only in an address (Grok's audit of 3a15c10). */
+const isThisMachine = (host: string) => THIS_MACHINE_NAMES.has(host) || host.endsWith(".localhost") || isThisMachineAddress(bare(host));
 
 /**
  * Whose provider an RPC URL is: its registrable name, without the endpoint's own part, so two endpoints of one company count
@@ -87,11 +116,45 @@ const isThisMachine = (host: string) =>
 export function providerOf(url: string): string {
   const host = plainHost(url);
   if (isThisMachine(host)) return "this machine";
-  if (host.startsWith("[") || /^[\d.]+$/.test(host)) return host;
+  if (isIP(bare(host))) return host;
   const labels = host.split(".");
   const keep = labels.length > 2 && labels.at(-1)!.length === 2 && PUBLIC_SECOND_LEVEL.has(labels.at(-2)!) ? 3 : 2;
   const name = labels.slice(-keep).join(".");
   return SAME_COMPANY[name] ?? name;
+}
+
+/** Every address a name resolves to here, by the system's resolver, as the HTTP client will resolve it. */
+export type ResolveHost = (host: string) => Promise<string[]>;
+const systemResolve: ResolveHost = async (host) => (await lookup(host, { all: true, verbatim: true })).map((a) => a.address);
+
+/**
+ * `providerOf`, with the name looked up: a name any of whose addresses is this machine is this machine, whatever it is called
+ * (localtest.me, lvh.me, 127.0.0.1.nip.io; Grok's audit of 3a15c10). Two companies can share an address, behind one CDN, so a
+ * shared address does not make one provider; this machine's is the one that does.
+ */
+export async function resolvedProviderOf(url: string, resolve: ResolveHost = systemResolve): Promise<string> {
+  const provider = providerOf(url);
+  const host = plainHost(url);
+  if (provider === "this machine" || isIP(bare(host))) return provider;
+  let addresses: string[];
+  try {
+    addresses = await resolve(host);
+  } catch {
+    throw new Error(`${host} does not resolve here, so whose provider it is cannot be told.`);
+  }
+  return addresses.some((a) => isThisMachineAddress(a)) ? "this machine" : provider;
+}
+
+/**
+ * Whether the two Ethereum providers are two, and why they cannot serve this chain when they are not: their mistake, or their
+ * lie, would be confirmed by itself (§4; Grok's audits of 7deeb9a, b7f35cf and 3a15c10). One is allowed only for a local test
+ * chain on this machine.
+ */
+export async function providersProblem(ethereum: AttesterConfig["ethereum"], resolve: ResolveHost = systemResolve): Promise<{ distinct: boolean; problem: string | null }> {
+  const [a, b] = await Promise.all([resolvedProviderOf(ethereum.primaryRpc, resolve), resolvedProviderOf(ethereum.secondaryRpc, resolve)]);
+  const distinct = a !== b;
+  if (distinct || (a === "this machine" && ethereum.chainId === LOCAL_CHAIN_ID)) return { distinct, problem: null };
+  return { distinct, problem: `Both Ethereum providers are ${a}. An attester needs two independent ones${a === "this machine" ? " (one node on this machine is allowed only for the local chain, 31337)" : ""}.` };
 }
 
 /** Reads a config file's JSON, refusing anything malformed or missing. Numbers that can exceed 2^53 are strings. */
@@ -178,6 +241,8 @@ export interface StartOptions {
   clients?: { primary: AttesterClient & { getChainId(): Promise<number> }; secondary: AttesterClient & { getChainId(): Promise<number> } };
   /** How long a look at what the providers can do stands (tests); default five minutes. */
   lookStandsMs?: number;
+  /** Replaces the system's resolver for the providers' names (tests). */
+  resolve?: ResolveHost;
   /** One line per request; default the console. */
   log?: (line: string) => void;
 }
@@ -240,13 +305,11 @@ const redact = (e: unknown) => (e instanceof Error ? ((e as { shortMessage?: str
 
 export async function startAttester(config: AttesterConfig, options: StartOptions = {}): Promise<RunningAttester> {
   const log = options.log ?? ((line: string) => console.log(line));
-  // Two URLs of one provider are one provider: its mistake, or its lie, would be confirmed by itself (§4; Grok's audits of
-  // 7deeb9a and b7f35cf). One is allowed only for a local test chain on this machine.
-  const provider = providerOf(config.ethereum.primaryRpc);
-  const providersDistinct = provider !== providerOf(config.ethereum.secondaryRpc);
-  if (!providersDistinct && !(provider === "this machine" && config.ethereum.chainId === LOCAL_CHAIN_ID)) {
-    throw new Error(`Both Ethereum providers are ${provider}. An attester needs two independent ones${provider === "this machine" ? " (one node on this machine is allowed only for the local chain, 31337)" : ""}.`);
-  }
+  // Two URLs of one provider are one provider, by name or by this machine's address.
+  const resolve = options.resolve ?? systemResolve;
+  const providers = await providersProblem(config.ethereum, resolve);
+  if (providers.problem) throw new Error(providers.problem);
+  let providersDistinct = providers.distinct;
   const signer = options.signer ?? keyFileSigner(config.keyFile);
   const publicKey = new PublicKey(signer.publicKey);
   const primary = options.clients?.primary ?? createPublicClient({ transport: http(config.ethereum.primaryRpc, { timeout: 15_000 }) });
@@ -277,6 +340,14 @@ export async function startAttester(config: AttesterConfig, options: StartOption
 
   /** Why nothing could be signed now, or null: each provider must make the search every statement needs (§4), for every source. */
   async function cannotSign(): Promise<string | null> {
+    // The names again, at every look: one that has come to resolve to this machine since the start makes one provider of two.
+    try {
+      const now = await providersProblem(config.ethereum, resolve);
+      providersDistinct = now.distinct;
+      if (now.problem) return `${now.problem} Nothing can be signed.`;
+    } catch (e) {
+      return `${e instanceof Error ? e.message : "A provider's name does not resolve."} Nothing can be signed.`;
+    }
     const checks = config.sources.flatMap((s) => [["primary", primary] as const, ["secondary", secondary] as const].map(([which, client]) => ({ s, which, client })));
     const problems = await Promise.all(checks.map(({ s, client }) => outflowSearchProblem(client, { chainId: config.ethereum.chainId, ...s }, s.fromBlock)));
     const failed = problems.flatMap((problem, i) => (problem ? [`The ${checks[i].which} Ethereum provider ${problem}`] : []));

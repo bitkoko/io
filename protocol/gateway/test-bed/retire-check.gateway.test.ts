@@ -2,7 +2,7 @@
 // `prepareRetirement` gives a transaction to sign only when everything its claim needs is in place, and `retirementStillSafe`
 // says whether that still holds just before it is signed, for the very bytes to be signed. Each refusal here is of a retirement
 // that would lose something: the token, its successor, or the edition's metadata link on Ethereum (Grok's audits of 7deeb9a,
-// findings 1 and 2, and of b7f35cf).
+// findings 1 and 2, of b7f35cf, and of 3a15c10).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 import { fetchAsset, mplCore } from "@metaplex-foundation/mpl-core";
 import { publicKey as umiKey } from "@metaplex-foundation/umi";
 import { createUmi } from "@metaplex-foundation/umi-bundle-defaults";
-import { Keypair, PublicKey, type Connection } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import type { PrivateKeyAccount } from "viem/accounts";
 import type { Address } from "viem";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -53,6 +53,19 @@ const solanaBehind = (seconds: number): FlowDeps => ({
   ...flow,
   connection: new Proxy(connection, {
     get: (target, key) => (key === "getBlockTime" ? async (slot: number) => ((await target.getBlockTime(slot)) ?? 0) - seconds : Reflect.get(target, key, target)),
+  }) as Connection,
+});
+/** The same Solana, its accounts answered as of a slot well before the one it gives the time of: a node behind, or another node. */
+const solanaStale = (): FlowDeps => ({
+  ...flow,
+  connection: new Proxy(connection, {
+    get: (target, key) =>
+      key === "getAccountInfoAndContext"
+        ? async (...args: Parameters<Connection["getAccountInfoAndContext"]>) => {
+            const answer = await target.getAccountInfoAndContext(...args);
+            return { ...answer, context: { ...answer.context, slot: answer.context.slot - 1_000 } };
+          }
+        : Reflect.get(target, key, target),
   }) as Connection,
 });
 const retirement = (which: number, from: PrivateKeyAccount, tokenId: bigint, recipient: PublicKey, quantity = 1n): Retirement => ({ route: routes[which].entry, from: from.address, recipient, tokenId, quantity });
@@ -196,9 +209,14 @@ describe("a retirement to sign", () => {
     expect(await retirementStillSafe(flow, r, { ...p, deadline: p.deadline + 3_600n })).toMatchObject({ reason: expect.stringContaining("is not this retirement") });
     expect(await retirementStillSafe(flow, { ...r, recipient: Keypair.generate().publicKey }, p)).toMatchObject({ reason: expect.stringContaining("is not this retirement") });
     expect(await retirementStillSafe(flow, { ...r, tokenId: 3n }, p)).toMatchObject({ reason: expect.stringContaining("is not this retirement") });
+    // The route as of a slot before the clock's could be open still when it is closed (Grok's audit of 3a15c10, 1).
+    expect(await retirementStillSafe(solanaStale(), r, p)).toMatchObject({ reason: expect.stringContaining("only from a slot before the one its clock was read at") });
 
     const { route } = routes[0];
     await sendTx([await closeRouteIx(route, route.collectionAuthority.publicKey)], [route.collectionAuthority]);
+    // A connection left at web3.js's default reads finalized accounts, some seconds behind the confirmed clock: the close is
+    // seen all the same, since the route is read at the clock's commitment.
+    expect(await retirementStillSafe({ ...flow, connection: new Connection(connection.rpcEndpoint) }, r, p)).toMatchObject({ reason: expect.stringContaining("was closed by its creator") });
     expect((await program.account.route.fetch(route.route)).closedAt.toNumber()).toBeGreaterThan(0);
     expect(await retirementStillSafe(flow, r, p)).toMatchObject({ reason: expect.stringContaining("was closed by its creator") });
   });

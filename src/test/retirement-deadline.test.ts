@@ -1,12 +1,12 @@
 // A retirement's deadline comes from the chains' clocks and must fall a margin before the earliest settlement: the Solana
 // time now (the route is still open, so it closes no sooner) plus the claim window. The margin is a tenth of the window:
-// a node that answers from a slot behind, or a clock's step, must not bring a landing to the settlement's edge (Grok's
-// audit of b7f35cf). This computer's clock plays no part.
+// a clock's step must not bring a landing to the settlement's edge (Grok's audit of b7f35cf). A route read from a slot behind
+// the clock's is refused before this (retire-check.gateway.test.ts). This computer's clock plays no part.
 import { describe, expect, it } from "vitest";
 import { deadlineSpanProblem, retirementDeadline, settlementMargin } from "@/migration/retire-check";
 
 const WEEK = 604_800;
-const clocks = { ethereumNow: 1_000_000n, solanaNow: 1_000_000, claimWindow: WEEK };
+const clocks = { ethereumNow: 1_000_000n, solanaNow: 1_000_000, claimWindow: WEEK, slot: 1 };
 
 describe("a retirement's deadline", () => {
   it("is the source chain's time plus the deployment's span, when that falls a margin before any settlement", () => {
