@@ -184,12 +184,19 @@ export async function providersProblem(
   return { distinct, thisMachine, problem: `Both Ethereum providers are ${a}. An attester needs two independent ones${a === "this machine" ? " (one node on this machine is allowed only for the local chain, 31337)" : ""}.` };
 }
 
+/** The most a provider's answer may hold, as viem's own limit; the fetch holds no more than this of one. */
+export const MAX_PROVIDER_ANSWER = 10_485_760;
+
 /**
  * A `fetch` for one provider's reads that takes an answer only over a connection whose far end is on this machine exactly when
  * the provider was at the start (`thisMachine`). The HTTP client looks a name up again for each connection, apart from the look
  * that judged it, so a name that came to answer with this machine's address, or this machine's name that came to answer with
  * another's, would make one provider of two until the next look (Grok's re-check of 40b1226). The address checked is the one the
  * connection reached, so the check holds for an address in the URL too, and for a connection kept open between requests.
+ *
+ * Whatever the provider sends, the fetch settles once, and nothing it sends can throw outside it (Grok's re-check of 214be56):
+ * a status outside 200 to 599, an upgrade, a connection closed or aborted before the answer's end, and an answer larger than
+ * MAX_PROVIDER_ANSWER are refused, the last as soon as it is known; a header value a `Headers` cannot carry is left out.
  */
 export function providerFetch(which: "primary" | "secondary", thisMachine: boolean, addresses: MachineAddresses = systemAddresses): typeof fetch {
   const wrong = (socket: Socket | null) => {
@@ -198,39 +205,92 @@ export function providerFetch(which: "primary" | "secondary", thisMachine: boole
     if (isThisMachineAddress(far, addresses()) === thisMachine) return null;
     return `The ${which} Ethereum provider's connection reached ${far}, which is ${thisMachine ? "not " : ""}this machine; when the service started it was ${thisMachine ? "" : "not "}this machine. Nothing is read from it.`;
   };
+  const tooLarge = `The ${which} Ethereum provider's answer is larger than ${MAX_PROVIDER_ANSWER} bytes. Nothing is read from it.`;
   return (input, init = {}) =>
     new Promise<Response>((resolve, reject) => {
       if (init.body != null && typeof init.body !== "string") return reject(new Error("A provider's request body must be text."));
+      const signal = init.signal ?? undefined;
+      const aborted = () => Object.assign(new Error(`The request to the ${which} Ethereum provider was aborted.`), { name: "AbortError" });
+      if (signal?.aborted) return reject(aborted());
       const url = new URL(input instanceof Request ? input.url : input.toString());
       const send = url.protocol === "https:" ? httpsRequest : httpRequest;
       const headers: Record<string, string> = {};
       new Headers(init.headers).forEach((value, name) => (headers[name] = value));
-      const req = send(url, { method: init.method ?? "GET", headers, signal: init.signal ?? undefined }, (res) => {
+
+      let settled = false;
+      const onAbort = () => fail(aborted());
+      const finish = () => {
+        settled = true;
+        signal?.removeEventListener("abort", onAbort);
+      };
+      function fail(error: Error) {
+        if (settled) return;
+        finish();
+        reject(error);
+        req.destroy();
+      }
+
+      const req = send(url, { method: init.method ?? "GET", headers }, (res) => {
         const why = wrong(res.socket);
-        if (why) {
+        const status = res.statusCode ?? 0;
+        const length = Number(res.headers["content-length"]);
+        const refusal =
+          why ??
+          (status < 200 || status > 599 ? `The ${which} Ethereum provider answered with status ${status}. Nothing is read from it.` : null) ??
+          (length > MAX_PROVIDER_ANSWER ? tooLarge : null);
+        if (refusal) {
           res.destroy();
-          return reject(new Error(why));
+          return fail(new Error(refusal));
         }
         const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("error", reject);
+        let size = 0;
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size <= MAX_PROVIDER_ANSWER) return void chunks.push(chunk);
+          chunks.length = 0;
+          res.destroy();
+          fail(new Error(tooLarge));
+        });
+        res.on("error", (e) => fail(e));
+        res.on("close", () => fail(new Error(`The ${which} Ethereum provider's answer was cut off.`)));
         res.on("end", () => {
-          const answer = new Headers();
-          for (const [name, value] of Object.entries(res.headers)) for (const one of [value ?? []].flat()) answer.append(name, one);
-          const status = res.statusCode ?? 502;
-          resolve(new Response([101, 204, 205, 304].includes(status) ? null : Buffer.concat(chunks), { status, statusText: res.statusMessage, headers: answer }));
+          if (settled) return;
+          try {
+            const answer = new Headers();
+            for (const [name, value] of Object.entries(res.headers)) {
+              for (const one of [value ?? []].flat()) {
+                try {
+                  answer.append(name, one);
+                } catch {
+                  // a value a Headers cannot carry is left out; viem reads only the content type
+                }
+              }
+            }
+            const response = new Response([204, 205, 304].includes(status) ? null : Buffer.concat(chunks), { status, headers: answer });
+            finish();
+            resolve(response);
+          } catch (e) {
+            fail(e instanceof Error ? e : new Error(`The ${which} Ethereum provider's answer could not be read.`));
+          }
         });
       });
       // Checked as soon as the connection is made, so nothing is sent to the wrong end either; the answer is checked again.
       req.on("socket", (socket) => {
         const check = () => {
           const why = wrong(socket);
-          if (why) req.destroy(new Error(why));
+          if (why) fail(new Error(why));
         };
         if (socket.connecting) socket.once("connect", check);
         else check();
       });
-      req.on("error", reject);
+      // A 101 comes as an upgrade, not an answer; with no listener Node would close the connection and say nothing.
+      req.on("upgrade", (res, socket) => {
+        socket.destroy();
+        fail(new Error(`The ${which} Ethereum provider answered with status ${res.statusCode}. Nothing is read from it.`));
+      });
+      req.on("error", (e) => fail(e));
+      req.on("close", () => fail(new Error(`The ${which} Ethereum provider's connection closed before its answer was read.`)));
+      signal?.addEventListener("abort", onAbort, { once: true });
       req.end(init.body ?? undefined);
     });
 }

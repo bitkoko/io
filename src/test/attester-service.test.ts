@@ -4,7 +4,7 @@
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { connect, type Socket } from "node:net";
+import { connect, createServer as createTcpServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519";
@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { AttesterClient } from "@/migration/attester";
 import {
   isThisMachineAddress,
+  MAX_PROVIDER_ANSWER,
   parseConfig,
   providerFetch,
   providerOf,
@@ -248,9 +249,73 @@ describe("the attester service, badly configured (Grok's audits of 7deeb9a, b7f3
         transport: http(url, { retryCount: 0, fetchFn: providerFetch("primary", true, () => ["10.0.0.20"]) }),
       }).getChainId();
       await expect(elsewhere).resolves.toBe(1); // 127.0.0.1 is always this machine, whatever the list says
+      // A connection kept open between requests is checked again, and its answers still come through.
+      const kept = createPublicClient({ transport: http(url, { retryCount: 0, fetchFn: providerFetch("primary", true, () => []) }) });
+      for (let i = 0; i < 3; i++) expect(await kept.getChainId()).toBe(1);
     } finally {
       await new Promise<void>((resolve) => node.close(() => resolve()));
     }
+  });
+
+  it("settles on whatever a provider answers, and holds no more of an answer than viem would read (Grok's re-check of 214be56)", async () => {
+    // A provider writing raw bytes, as no well-behaved server would.
+    const answering = async (reply: (socket: Socket) => void) => {
+      const server = createTcpServer((socket) => {
+        socket.on("error", () => {});
+        socket.once("data", () => reply(socket));
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+    };
+    const fetchOf = providerFetch("primary", true, () => []);
+    const settles = async (reply: (socket: Socket) => void, init: RequestInit = {}) => {
+      const provider = await answering(reply);
+      const started = Date.now();
+      try {
+        const outcome = await fetchOf(provider.url, { method: "POST", body: "{}", ...init }).then(
+          (r) => `status ${r.status}`,
+          (e: Error) => `${e.name}: ${e.message}`,
+        );
+        return { outcome, ms: Date.now() - started };
+      } finally {
+        await provider.close();
+      }
+    };
+    const json = (body: string, head = "") => (socket: Socket) => socket.end(`HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n${head}Content-Length: ${body.length}\r\n\r\n${body}`);
+
+    expect((await settles(json('{"jsonrpc":"2.0","id":1,"result":"0x1"}'))).outcome).toBe("status 200");
+    // An upgrade never came as an answer, and the fetch waited for ever; a status Response cannot carry threw where nothing caught it.
+    expect((await settles((s) => s.write("HTTP/1.1 101 Switching Protocols\r\nConnection: upgrade\r\nUpgrade: x\r\n\r\n"))).outcome).toContain("answered with status 101");
+    expect((await settles((s) => s.end("HTTP/1.1 600 Odd\r\nContent-Length: 2\r\n\r\n{}"))).outcome).toContain("answered with status 600");
+    // Node takes another 1xx for a note before the answer, so an answer that never follows is refused too.
+    expect((await settles((s) => s.end("HTTP/1.1 199 Odd\r\nContent-Length: 2\r\n\r\n{}"))).outcome).toMatch(/^Error: /);
+    // An answer cut off before its end.
+    expect((await settles((s) => s.end("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"))).outcome).toMatch(/cut off|aborted|closed before/);
+    // One that says it is too large is refused before any of it is read; one that only grows, once it passes the limit.
+    const declared = await settles((s) => s.write(`HTTP/1.1 200 OK\r\nContent-Length: ${MAX_PROVIDER_ANSWER + 1}\r\n\r\n`));
+    expect(declared.outcome).toContain(`larger than ${MAX_PROVIDER_ANSWER} bytes`);
+    expect(declared.ms).toBeLessThan(1_000);
+    const piece = Buffer.concat([Buffer.from(`${(1 << 20).toString(16)}\r\n`), Buffer.alloc(1 << 20, 0x61), Buffer.from("\r\n")]);
+    let sent = 0;
+    const endless = (socket: Socket) => {
+      socket.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n");
+      const more = () => {
+        while (!socket.destroyed && sent < 64) {
+          sent++;
+          if (!socket.write(piece)) return void socket.once("drain", more);
+        }
+      };
+      more();
+    };
+    expect((await settles(endless)).outcome).toContain(`larger than ${MAX_PROVIDER_ANSWER} bytes`);
+    expect(sent).toBeLessThan(64);
+    // A provider that stops halfway is let go when the caller gives up, as viem does on its timeout.
+    const stalled = await settles((s) => s.write("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"), { signal: AbortSignal.timeout(200) });
+    expect(stalled.outcome).toMatch(/^AbortError: /);
+    expect(stalled.ms).toBeLessThan(2_000);
+    const silent = await settles(() => {}, { signal: AbortSignal.timeout(200) });
+    expect(silent.outcome).toMatch(/^AbortError: /);
+    expect(unhandled).toEqual([]);
   });
 
   it("tells providers apart by their own name, not by the endpoint's", async () => {

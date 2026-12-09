@@ -175,7 +175,8 @@ every intake shares (open checks, payout, receipt, history, accounting) is in `s
 - `idl/bitkoko_bins.json` — the committed IDL for clients and the harness.
 - `fixtures/*.sha256` — pinned hashes of the Metaplex Core, Token Metadata and Token Auth Rules
   binaries the tests run against, and of the Squads v4 program. `scripts/fetch-fixtures.sh`
-  fetches them, and copies Squads' program config and treasury accounts into `fixtures/squads/`.
+  fetches them, and copies Squads' program config and treasury accounts into `fixtures/squads/` when they are missing
+  (`--update` copies them again), so a test run leaves the committed ones as they are.
 - `fixtures/mainnet-nfts/` — the mint, metadata, edition and collection metadata of eight real
   mainnet NFTs and pNFTs, copied read-only by `npm --prefix client run fetch-mainnet-nfts`.
 - `fixtures/mainnet-accounts/` — six real mainnet mints (BONK, SAMO, USDC, COPE, MNGO and the

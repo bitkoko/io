@@ -892,3 +892,27 @@ changed.
 Tests: `attester-service.test.ts` (this machine's LAN, IPv6 and public addresses however written, a name for one of them; a
 statement refused while health is; a name that moves to this machine between looks; a connection that ends on the wrong side is
 refused before anything is sent).
+
+## 27. What Grok's re-check of `214be56` changed (2026-12-09)
+
+Grok checked §26 and ran every test (76 unit, 77 end-to-end). It found no path by which a provider's read comes over a connection
+of the wrong side: a refused connection got no bytes, on a fresh socket, a kept-alive one or TLS, and redirects are not followed.
+It found two Low points in `providerFetch` as an HTTP client, both open only to a configured provider, or to whoever answers for
+its name. No program changed.
+
+- **An answer that ends the process** (Low). The fetch built its `Response` inside a listener: a status outside 200 to 599 made
+  that throw where nothing caught it, and Node ends the process on that; a 101 came as an upgrade, not an answer, and the fetch
+  never settled, not even when viem's timeout aborted it. Now the fetch settles exactly once whatever it is sent: a status outside
+  200 to 599 or an upgrade is refused, as is a connection closed or aborted before the answer's end; a header value a `Headers`
+  cannot carry is left out (Node's own parser refused the NUL Grok named, on this machine); and anything else that throws refuses
+  that one request.
+- **An answer held whole** (Low). Every byte was kept and only then given to viem, whose 10 MiB limit came too late. The fetch now
+  refuses an answer whose length says it is over 10 MiB before reading it, and one that grows past it as soon as it does.
+- **Left as §26 says:** this machine's node reached through address translation; the class held, not the addresses, so a provider
+  that started elsewhere may be reached at any other address that is not this machine's; and a look that stands five minutes, in
+  which a statement already past it is held only by the connection check.
+- **The fixture script** wrote mainnet's Squads treasury balance over a committed file on every run. It copies the Squads
+  accounts only when missing, or with `--update`, now.
+
+Tests: `attester-service.test.ts` (statuses 101, 199 and 600, an answer cut off, one too large by its length and one that grows,
+an answer that stops and is aborted, and kept-alive connections still read).

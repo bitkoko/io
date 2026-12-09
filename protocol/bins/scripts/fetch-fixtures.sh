@@ -3,7 +3,9 @@
 # programs and the Squads v4 multisig program from mainnet (read-only) for the LiteSVM tests and the local validator, and
 # checks each against its pinned hash in fixtures/<name>.sha256. Pass --update to accept new
 # binaries. Also copies Squads' program config and treasury accounts, which creating a multisig
-# reads; those are not pinned (only the local Squads rehearsal uses them).
+# reads; those are not pinned (only the local Squads rehearsal uses them), and are kept as committed
+# unless missing or --update is passed: the treasury's balance changes every day, and a test run
+# should not change a tracked file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,10 +40,14 @@ fetch mpl_core_candy_guard CMAGAKJ67e9hRZgfC5SFTbZH8MgEmtqazKXjmkaJjWTJ
 # Squads' program config PDA (["multisig","program_config"]) and the treasury it names.
 mkdir -p fixtures/squads
 SQUADS_CONFIG=BSTq9w3kZwNwpBXJEvTZz2G9ZTNyKBvoSeXMvwb4cNZr
-solana account --url https://api.mainnet-beta.solana.com "$SQUADS_CONFIG" --output json -o fixtures/squads/program-config.json >/dev/null
-# ProgramConfig: 8-byte discriminator, authority, multisig creation fee (u64), treasury.
-TREASURY=$(node -e 'const a=require(process.argv[1]); const d=Buffer.from(a.account.data[0],"base64"); console.log(new (require("@solana/web3.js").PublicKey)(d.subarray(48,80)).toBase58())' "$PWD/fixtures/squads/program-config.json" 2>/dev/null || true)
-if [[ -n "$TREASURY" ]]; then
-  solana account --url https://api.mainnet-beta.solana.com "$TREASURY" --output json -o fixtures/squads/treasury.json >/dev/null
-  echo "copied Squads program config $SQUADS_CONFIG and treasury $TREASURY"
+if [[ "${UPDATE:-}" == 1 || ! -f fixtures/squads/program-config.json || ! -f fixtures/squads/treasury.json ]]; then
+  solana account --url https://api.mainnet-beta.solana.com "$SQUADS_CONFIG" --output json -o fixtures/squads/program-config.json >/dev/null
+  # ProgramConfig: 8-byte discriminator, authority, multisig creation fee (u64), treasury.
+  TREASURY=$(node -e 'const a=require(process.argv[1]); const d=Buffer.from(a.account.data[0],"base64"); console.log(new (require("@solana/web3.js").PublicKey)(d.subarray(48,80)).toBase58())' "$PWD/fixtures/squads/program-config.json" 2>/dev/null || true)
+  if [[ -n "$TREASURY" ]]; then
+    solana account --url https://api.mainnet-beta.solana.com "$TREASURY" --output json -o fixtures/squads/treasury.json >/dev/null
+    echo "copied Squads program config $SQUADS_CONFIG and treasury $TREASURY"
+  fi
+else
+  echo "kept the committed Squads program config and treasury (--update copies them again)"
 fi
