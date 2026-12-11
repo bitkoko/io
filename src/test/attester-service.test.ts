@@ -445,6 +445,71 @@ describe("the attester service, badly configured (Grok's audits of 7deeb9a, b7f3
       expect(Math.max(...sizes)).toBeLessThan(65_536);
       expect(unhandled).toEqual([]);
     });
+
+    it("grows its buffer step by step with the bytes that came, and stops at the length an answer gives (Grok's re-check of 1aad0db)", async () => {
+      // Counts only the fetch's own buffers, and gives the largest it asked for.
+      const alloc = Buffer.alloc.bind(Buffer);
+      const largest = async (run: (sizes: number[]) => Promise<unknown>) => {
+        const sizes: number[] = [];
+        const spy = vi.spyOn(Buffer, "alloc").mockImplementation((n, ...rest) => {
+          if (new Error().stack?.includes("attester/service")) sizes.push(n);
+          return alloc(n, ...rest);
+        });
+        try {
+          await run(sizes);
+        } finally {
+          spy.mockRestore();
+        }
+        return Math.max(...sizes);
+      };
+      const first = (n: number) => cut(limit.subarray(0, n), () => 1 << 16);
+
+      // With no length it starts at 64 KiB and doubles: at most twice the bytes that came, never past the limit.
+      const doubling: [number, number][] = [
+        [1, 65_536],
+        [65_536, 65_536],
+        [65_537, 131_072],
+        [131_072, 131_072],
+        [131_073, 262_144],
+        [4_194_304, 4_194_304],
+        [4_194_305, 8_388_608],
+        [8_388_608, 8_388_608],
+        [8_388_609, MAX_PROVIDER_ANSWER],
+        [MAX_PROVIDER_ANSWER, MAX_PROVIDER_ANSWER],
+      ];
+      for (const [sent, held] of doubling) {
+        const got = await largest(async () => expect((await read(untilClosed(first(sent)))).equals(limit.subarray(0, sent))).toBe(true));
+        expect(got, `${sent} bytes, no length`).toBe(held);
+      }
+      // A whole answer that gives its length ends in a buffer of exactly that length.
+      for (const n of [0, 1, 65_535, 65_536, 65_537, 300_000, MAX_PROVIDER_ANSWER]) {
+        const got = await largest(async () => expect((await read(sized(first(n)))).equals(limit.subarray(0, n))).toBe(true));
+        expect(got, `${n} bytes, as given`).toBe(n);
+      }
+      // One that gives a length and stops short holds 64 KiB at first, less if it gives less, and never more than it gives.
+      const short: [number, number, number][] = [
+        [5, 1, 5],
+        [65_535, 1, 65_535],
+        [65_536, 1, 65_536],
+        [65_537, 1, 65_536],
+        [300_000, 262_145, 300_000],
+        [MAX_PROVIDER_ANSWER, 1, 65_536],
+      ];
+      for (const [given, sent, held] of short) {
+        const got = await largest(async (sizes) => {
+          const stop = new AbortController();
+          const reading = read((socket) => {
+            socket.write(`HTTP/1.1 200 OK\r\nContent-Length: ${given}\r\n\r\n`);
+            for (const piece of first(sent)) socket.write(piece);
+          }, stop.signal);
+          await vi.waitFor(() => expect(Math.max(...sizes)).toBe(held), { timeout: 5_000 });
+          stop.abort();
+          await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+        });
+        expect(got, `${sent} of ${given} bytes`).toBe(held);
+      }
+      expect(unhandled).toEqual([]);
+    });
   });
 
   it("tells providers apart by their own name, not by the endpoint's", async () => {

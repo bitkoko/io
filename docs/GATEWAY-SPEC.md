@@ -954,3 +954,17 @@ were never part of the answer, and 1,000,000 one-byte pieces held about 2 MiB. �
 Tests: `attester-service.test.ts` (answers with a length of 0, 1, 65,535–65,537, 300,000 and exactly the limit, and HTTP/1.0 to
 the close, byte for byte in pieces of many sizes; a length the bytes do not reach refused; bytes past the length never read; an
 answer that gives the limit and sends one byte never asks for more than 64 KiB, which fails on `f8ed9e8`).
+
+## 30. What Grok's re-check of `1aad0db` changed (2026-12-11)
+
+Grok checked §29 and ran every test (80 unit, 77 end-to-end) on Node 23. No defect: at every length it tried, given or not, the
+buffer started at 64 KiB or less, doubled, stopped at the length given, and an answer was read byte for byte; Node refuses a length
+that is not a whole number before the fetch sees it. §26–§28 still hold. No program changed, and no code either.
+
+- **Noted, not changed.** With no length the buffer can be up to twice the bytes that came, never past the limit: 4 MiB and one
+  byte keep 8 MiB, 8 MiB and one byte keep 10 MiB. A provider must send the bytes to make the attester hold them; growing by less
+  than double would mean more copies of every large answer.
+
+Tests: `attester-service.test.ts` now asserts the largest buffer at each step Grok measured: with no length (1 byte to 10 MiB,
+each side of every doubling), a whole answer of a given length (0 to 10 MiB, exactly that length), and one that gives a length and
+stops short (64 KiB at most until more came, never past the length given).
