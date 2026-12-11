@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { ed25519 } from "@noble/curves/ed25519";
 import { Keypair } from "@solana/web3.js";
 import { createPublicClient, http } from "viem";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AttesterClient } from "@/migration/attester";
 import {
   isThisMachineAddress,
@@ -318,17 +318,30 @@ describe("the attester service, badly configured (Grok's audits of 7deeb9a, b7f3
     expect(unhandled).toEqual([]);
   });
 
-  it("puts an answer sent in pieces back together byte for byte, up to the limit exactly (Grok's re-check of 8f09561)", async () => {
-    // Pieces of any size, sent as chunks of an answer that gives no length; the fetch keeps one buffer, not the pieces.
-    const chunked = (pieces: Buffer[]) => (socket: Socket) => {
-      socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n");
-      const frames = pieces.map((p) => Buffer.concat([Buffer.from(`${p.length.toString(16)}\r\n`), p, Buffer.from("\r\n")]));
+  describe("an answer that comes in pieces", () => {
+    // Writes frames as fast as the connection takes them, then ends it with the last one.
+    const pour = (socket: Socket, frames: Buffer[], last: string) => {
       let i = 0;
       const more = () => {
         while (i < frames.length) if (!socket.write(frames[i++])) return void socket.once("drain", more);
-        socket.end("0\r\n\r\n");
+        socket.end(last);
       };
       more();
+    };
+    // Pieces sent as chunks of an answer that gives no length.
+    const chunked = (pieces: Buffer[]) => (socket: Socket) => {
+      socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n");
+      pour(socket, pieces.map((p) => Buffer.concat([Buffer.from(`${p.length.toString(16)}\r\n`), p, Buffer.from("\r\n")])), "0\r\n\r\n");
+    };
+    // Pieces of an answer that gives its length, true or not; the connection closes after the last piece.
+    const sized = (pieces: Buffer[], length = pieces.reduce((n, p) => n + p.length, 0)) => (socket: Socket) => {
+      socket.write(`HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${length}\r\n\r\n`);
+      pour(socket, pieces, "");
+    };
+    // An HTTP/1.0 answer with no length runs until the connection closes.
+    const untilClosed = (pieces: Buffer[]) => (socket: Socket) => {
+      socket.write("HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n");
+      pour(socket, pieces, "");
     };
     const serve = async (reply: (socket: Socket) => void) => {
       const server = createTcpServer((socket) => {
@@ -338,36 +351,100 @@ describe("the attester service, badly configured (Grok's audits of 7deeb9a, b7f3
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
     };
-    const read = async (pieces: Buffer[]) => {
-      const provider = await serve(chunked(pieces));
+    const read = async (reply: (socket: Socket) => void, signal?: AbortSignal) => {
+      const provider = await serve(reply);
       try {
-        const res = await providerFetch("primary", true, () => [])(provider.url, { method: "POST", body: "{}" });
+        const res = await providerFetch("primary", true, () => [])(provider.url, { method: "POST", body: "{}", signal });
         return Buffer.from(await res.arrayBuffer());
       } finally {
         await provider.close();
       }
     };
+    // Bytes whose order shows: no two neighbouring runs of 256 are alike.
+    const pattern = (n: number) => {
+      const bytes = Buffer.alloc(n);
+      for (let i = 0; i < n; i++) bytes[i] = (i * 31 + (i >>> 8)) & 0xff;
+      return bytes;
+    };
+    const cut = (whole: Buffer, size: (i: number) => number) => {
+      const pieces: Buffer[] = [];
+      for (let at = 0, i = 0; at < whole.length; i++) {
+        pieces.push(whole.subarray(at, at + size(i)));
+        at += size(i);
+      }
+      return pieces;
+    };
+    const varied = (i: number) => 1 + ((i * 7919) % 70_000);
+    const limit = pattern(MAX_PROVIDER_ANSWER);
 
-    // A whole JSON-RPC answer one byte at a time, as viem reads it.
-    const rpc = Buffer.from('{"jsonrpc":"2.0","id":1,"result":"0x1"}');
-    const oneByOne = await serve(chunked([...rpc].map((b) => Buffer.from([b]))));
-    try {
-      const viaViem = createPublicClient({ transport: http(oneByOne.url, { retryCount: 0, fetchFn: providerFetch("primary", true, () => []) }) });
-      expect(await viaViem.getChainId()).toBe(1);
-    } finally {
-      await oneByOne.close();
-    }
-    // Past several doublings of the buffer, every byte where it was sent.
-    const varied = Array.from({ length: 50 }, (_, i) => Buffer.alloc(1 + ((i * 7919) % 70_000), i));
-    expect((await read(varied)).equals(Buffer.concat(varied))).toBe(true);
-    // The limit itself is allowed; a byte more is not.
-    const mib = Buffer.alloc(1 << 20, 0x62);
-    const atLimit = [...Array<Buffer>(MAX_PROVIDER_ANSWER / mib.length).fill(mib)];
-    const whole = await read(atLimit);
-    expect(whole.length).toBe(MAX_PROVIDER_ANSWER);
-    expect(whole.every((b) => b === 0x62)).toBe(true);
-    await expect(read([...atLimit, Buffer.from("x")])).rejects.toThrow(`larger than ${MAX_PROVIDER_ANSWER} bytes`);
-    expect(unhandled).toEqual([]);
+    it("puts an answer sent in pieces back together byte for byte, up to the limit exactly (Grok's re-check of 8f09561)", async () => {
+      // A whole JSON-RPC answer one byte at a time, as viem reads it.
+      const rpc = Buffer.from('{"jsonrpc":"2.0","id":1,"result":"0x1"}');
+      const oneByOne = await serve(chunked([...rpc].map((b) => Buffer.from([b]))));
+      try {
+        const viaViem = createPublicClient({ transport: http(oneByOne.url, { retryCount: 0, fetchFn: providerFetch("primary", true, () => []) }) });
+        expect(await viaViem.getChainId()).toBe(1);
+      } finally {
+        await oneByOne.close();
+      }
+      // Past several doublings of the buffer, every byte where it was sent.
+      const some = pattern(1_000_000);
+      expect((await read(chunked(cut(some, varied)))).equals(some)).toBe(true);
+      // The limit itself is allowed; a byte more is not.
+      const atLimit = cut(limit, () => 1 << 20);
+      expect((await read(chunked(atLimit))).equals(limit)).toBe(true);
+      await expect(read(chunked([...atLimit, Buffer.from("x")]))).rejects.toThrow(`larger than ${MAX_PROVIDER_ANSWER} bytes`);
+      expect(unhandled).toEqual([]);
+    });
+
+    it("reads an answer that gives its length, or runs until the connection closes, the same way (Grok's re-check of f8ed9e8)", async () => {
+      expect((await read(sized([]))).length).toBe(0);
+      for (const n of [1, 65_535, 65_536, 65_537, 300_000]) {
+        const bytes = pattern(n);
+        expect((await read(sized(cut(bytes, varied)))).equals(bytes)).toBe(true);
+        expect((await read(untilClosed(cut(bytes, varied)))).equals(bytes)).toBe(true);
+      }
+      expect((await read(sized(cut(limit, varied)))).equals(limit)).toBe(true);
+      expect((await read(untilClosed(cut(limit, varied)))).equals(limit)).toBe(true);
+      await expect(read(untilClosed([...cut(limit, varied), Buffer.from("x")]))).rejects.toThrow(`larger than ${MAX_PROVIDER_ANSWER} bytes`);
+      // A length the bytes do not reach is an answer cut off; bytes past the length given are never part of it.
+      await expect(read(sized([Buffer.from("SHORT")], 1000))).rejects.toThrow();
+      const past = await read((socket) => socket.end("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nHELLO-EXTRA")).then(
+        (body) => body.toString(),
+        () => "refused",
+      );
+      expect(["HELLO", "refused"]).toContain(past);
+      expect(unhandled).toEqual([]);
+    });
+
+    it("holds no more than the bytes that came, whatever length an answer gives (Grok's re-check of f8ed9e8)", async () => {
+      // An answer that says it is as long as the limit and sends one byte held the whole limit until it ended.
+      const sizes: number[] = [];
+      const alloc = Buffer.alloc.bind(Buffer);
+      const spy = vi.spyOn(Buffer, "alloc").mockImplementation((n, ...rest) => (sizes.push(n), alloc(n, ...rest)));
+      const stop = new AbortController();
+      try {
+        const reading = read((socket) => socket.write(`HTTP/1.1 200 OK\r\nContent-Length: ${MAX_PROVIDER_ANSWER}\r\n\r\n{`), stop.signal);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        stop.abort();
+        await expect(reading).rejects.toMatchObject({ name: "AbortError" });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(sizes.length).toBeGreaterThan(0);
+      expect(Math.max(...sizes)).toBeLessThanOrEqual(65_536);
+      // A short answer that gives its length takes only that much.
+      sizes.length = 0;
+      const spy2 = vi.spyOn(Buffer, "alloc").mockImplementation((n, ...rest) => (sizes.push(n), alloc(n, ...rest)));
+      try {
+        expect((await read(sized([Buffer.from("HELLO")]))).toString()).toBe("HELLO");
+      } finally {
+        spy2.mockRestore();
+      }
+      expect(sizes).toContain(5);
+      expect(Math.max(...sizes)).toBeLessThan(65_536);
+      expect(unhandled).toEqual([]);
+    });
   });
 
   it("tells providers apart by their own name, not by the endpoint's", async () => {

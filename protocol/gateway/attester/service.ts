@@ -244,19 +244,22 @@ export function providerFetch(which: "primary" | "secondary", thisMachine: boole
           return fail(new Error(refusal));
         }
         // Each piece is copied into one buffer and let go: kept as pieces, an answer sent a byte at a time held some 200 bytes of
-        // objects per byte, far past the cap (Grok's re-check of 8f09561). The buffer starts at the length the answer gives, or
-        // 64 KiB, and doubles up to the cap.
-        let held = Buffer.alloc(Math.min(length > 0 ? length : 65_536, MAX_PROVIDER_ANSWER));
+        // objects per byte, far past the cap (Grok's re-check of 8f09561). The buffer grows with the bytes that came, never ahead
+        // of them: sized by the length an answer gives, one that gives 10 MiB and sends a byte held 10 MiB (re-check of f8ed9e8).
+        // It starts at 64 KiB (less if the answer gives less), doubles up to the cap, and never passes the length the answer gives.
+        let held = Buffer.alloc(0);
         let size = 0;
         res.on("data", (chunk: Buffer) => {
           if (settled) return;
-          if (size + chunk.length > MAX_PROVIDER_ANSWER) {
+          const need = size + chunk.length;
+          if (need > MAX_PROVIDER_ANSWER) {
             held = Buffer.alloc(0);
             res.destroy();
             return fail(new Error(tooLarge));
           }
-          if (size + chunk.length > held.length) {
-            const grown = Buffer.alloc(Math.min(Math.max(held.length * 2, size + chunk.length), MAX_PROVIDER_ANSWER));
+          if (need > held.length) {
+            const room = Math.min(Math.max(held.length * 2, need, 65_536), MAX_PROVIDER_ANSWER);
+            const grown = Buffer.alloc(length >= need ? Math.min(room, length) : room);
             held.copy(grown, 0, 0, size);
             held = grown;
           }

@@ -929,7 +929,7 @@ leaves the working tree unchanged. One Low point. No program changed.
   some 200 bytes of objects each, so an answer sent one byte at a time held about 2 GB of memory before reaching the limit, within
   the 15-second timeout. Measured here before the change: 100,000 one-byte pieces held 20 MiB, 400,000 held 81 MiB. Each piece
   is now copied into one buffer and let go; the buffer starts at the length the answer gives, or 64 KiB, and doubles up to the
-  limit. After the change 2,000,000 one-byte pieces held 0.3 MiB of objects and the 2 MiB of bytes.
+  limit (since §29 it grows only with the bytes that came). After the change 2,000,000 one-byte pieces held 0.3 MiB of objects and the 2 MiB of bytes.
 - **Noted, not changed.** A good answer is copied once more when it is handed to viem, so it peaks at about twice its size. The
   limit is per answer: 16 statements at once, each reading both providers, and the look's searches can each hold up to 10 MiB,
   some hundreds of MiB at worst, and only from a configured provider. **Not adopted:** one budget shared by all answers. A provider
@@ -939,3 +939,18 @@ Tests: `attester-service.test.ts` (an answer sent a byte at a time read through 
 exactly the limit allowed and a byte more refused). The memory figures are from a script that runs the provider in another
 process; a unit test cannot measure memory reliably.
 
+## 29. What Grok's re-check of `f8ed9e8` changed (2026-12-11)
+
+Grok checked §28 and ran every test (78 unit, 77 end-to-end) on Node 23. No defect: answers chunked, with a length and in
+HTTP/1.0 came back byte for byte at every size it tried up to exactly 10 MiB, a byte more was refused, bytes past a given length
+were never part of the answer, and 1,000,000 one-byte pieces held about 2 MiB. §26–§27 still hold. No program changed.
+
+- **Held ahead of the bytes** (from its measurements). The buffer was sized by the length an answer gives, so an answer that
+  gave 10 MiB and sent one byte held 10 MiB until it ended or timed out. Measured here: 16 such answers held 160 MiB of buffers.
+  The buffer now grows only with the bytes that came: it starts at 64 KiB, or at the length given if that is smaller, doubles
+  up to the limit, and never past the length given. The same 16 answers now hold 1 MiB.
+- **Noted, not changed.** While the buffer doubles, the old and the new one both exist for the copy.
+
+Tests: `attester-service.test.ts` (answers with a length of 0, 1, 65,535–65,537, 300,000 and exactly the limit, and HTTP/1.0 to
+the close, byte for byte in pieces of many sizes; a length the bytes do not reach refused; bytes past the length never read; an
+answer that gives the limit and sends one byte never asks for more than 64 KiB, which fails on `f8ed9e8`).
