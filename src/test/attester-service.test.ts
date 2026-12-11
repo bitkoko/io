@@ -318,6 +318,58 @@ describe("the attester service, badly configured (Grok's audits of 7deeb9a, b7f3
     expect(unhandled).toEqual([]);
   });
 
+  it("puts an answer sent in pieces back together byte for byte, up to the limit exactly (Grok's re-check of 8f09561)", async () => {
+    // Pieces of any size, sent as chunks of an answer that gives no length; the fetch keeps one buffer, not the pieces.
+    const chunked = (pieces: Buffer[]) => (socket: Socket) => {
+      socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n");
+      const frames = pieces.map((p) => Buffer.concat([Buffer.from(`${p.length.toString(16)}\r\n`), p, Buffer.from("\r\n")]));
+      let i = 0;
+      const more = () => {
+        while (i < frames.length) if (!socket.write(frames[i++])) return void socket.once("drain", more);
+        socket.end("0\r\n\r\n");
+      };
+      more();
+    };
+    const serve = async (reply: (socket: Socket) => void) => {
+      const server = createTcpServer((socket) => {
+        socket.on("error", () => {});
+        socket.once("data", () => reply(socket));
+      });
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+    };
+    const read = async (pieces: Buffer[]) => {
+      const provider = await serve(chunked(pieces));
+      try {
+        const res = await providerFetch("primary", true, () => [])(provider.url, { method: "POST", body: "{}" });
+        return Buffer.from(await res.arrayBuffer());
+      } finally {
+        await provider.close();
+      }
+    };
+
+    // A whole JSON-RPC answer one byte at a time, as viem reads it.
+    const rpc = Buffer.from('{"jsonrpc":"2.0","id":1,"result":"0x1"}');
+    const oneByOne = await serve(chunked([...rpc].map((b) => Buffer.from([b]))));
+    try {
+      const viaViem = createPublicClient({ transport: http(oneByOne.url, { retryCount: 0, fetchFn: providerFetch("primary", true, () => []) }) });
+      expect(await viaViem.getChainId()).toBe(1);
+    } finally {
+      await oneByOne.close();
+    }
+    // Past several doublings of the buffer, every byte where it was sent.
+    const varied = Array.from({ length: 50 }, (_, i) => Buffer.alloc(1 + ((i * 7919) % 70_000), i));
+    expect((await read(varied)).equals(Buffer.concat(varied))).toBe(true);
+    // The limit itself is allowed; a byte more is not.
+    const mib = Buffer.alloc(1 << 20, 0x62);
+    const atLimit = [...Array<Buffer>(MAX_PROVIDER_ANSWER / mib.length).fill(mib)];
+    const whole = await read(atLimit);
+    expect(whole.length).toBe(MAX_PROVIDER_ANSWER);
+    expect(whole.every((b) => b === 0x62)).toBe(true);
+    await expect(read([...atLimit, Buffer.from("x")])).rejects.toThrow(`larger than ${MAX_PROVIDER_ANSWER} bytes`);
+    expect(unhandled).toEqual([]);
+  });
+
   it("tells providers apart by their own name, not by the endpoint's", async () => {
     const none: string[] = [];
     expect(providerOf("https://eth-mainnet.g.alchemy.com/v2/key")).toBe("alchemy.com");

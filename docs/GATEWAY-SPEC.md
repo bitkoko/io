@@ -916,3 +916,26 @@ its name. No program changed.
 
 Tests: `attester-service.test.ts` (statuses 101, 199 and 600, an answer cut off, one too large by its length and one that grows,
 an answer that stops and is aborted, and kept-alive connections still read).
+
+## 28. What Grok's re-check of `8f09561` changed (2026-12-10)
+
+Grok checked §27 and ran every test (77 unit, 77 end-to-end) on Node 22 and 23. It found that a finished answer settles once, on
+a fresh connection, a kept-alive one, `Connection: close`, HTTP/1.0 and TLS: the close events come after the answer's end has
+settled it. Every bad answer it tried was refused once, with nothing thrown outside the fetch; a length over 10 MiB was refused
+before any byte was read, a chunked answer at its eleventh MiB, and one of exactly 10 MiB was read. The documented test run now
+leaves the working tree unchanged. One Low point. No program changed.
+
+- **Pieces held as objects** (Low). The 10 MiB limit counted bytes, but each piece the provider sent was kept as its own buffer,
+  some 200 bytes of objects each, so an answer sent one byte at a time held about 2 GB of memory before reaching the limit, within
+  the 15-second timeout. Measured here before the change: 100,000 one-byte pieces held 20 MiB, 400,000 held 81 MiB. Each piece
+  is now copied into one buffer and let go; the buffer starts at the length the answer gives, or 64 KiB, and doubles up to the
+  limit. After the change 2,000,000 one-byte pieces held 0.3 MiB of objects and the 2 MiB of bytes.
+- **Noted, not changed.** A good answer is copied once more when it is handed to viem, so it peaks at about twice its size. The
+  limit is per answer: 16 statements at once, each reading both providers, and the look's searches can each hold up to 10 MiB,
+  some hundreds of MiB at worst, and only from a configured provider. **Not adopted:** one budget shared by all answers. A provider
+  that filled it would stop the other provider's reads, which stops signing as surely as running out of memory does.
+
+Tests: `attester-service.test.ts` (an answer sent a byte at a time read through viem, one past several doublings byte for byte,
+exactly the limit allowed and a byte more refused). The memory figures are from a script that runs the provider in another
+process; a unit test cannot measure memory reliably.
+

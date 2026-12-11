@@ -196,7 +196,8 @@ export const MAX_PROVIDER_ANSWER = 10_485_760;
  *
  * Whatever the provider sends, the fetch settles once, and nothing it sends can throw outside it (Grok's re-check of 214be56):
  * a status outside 200 to 599, an upgrade, a connection closed or aborted before the answer's end, and an answer larger than
- * MAX_PROVIDER_ANSWER are refused, the last as soon as it is known; a header value a `Headers` cannot carry is left out.
+ * MAX_PROVIDER_ANSWER are refused, the last as soon as it is known; a header value a `Headers` cannot carry is left out. What is
+ * held of an answer is its bytes, in one buffer, never more than MAX_PROVIDER_ANSWER (Grok's re-check of 8f09561).
  */
 export function providerFetch(which: "primary" | "secondary", thisMachine: boolean, addresses: MachineAddresses = systemAddresses): typeof fetch {
   const wrong = (socket: Socket | null) => {
@@ -242,14 +243,25 @@ export function providerFetch(which: "primary" | "secondary", thisMachine: boole
           res.destroy();
           return fail(new Error(refusal));
         }
-        const chunks: Buffer[] = [];
+        // Each piece is copied into one buffer and let go: kept as pieces, an answer sent a byte at a time held some 200 bytes of
+        // objects per byte, far past the cap (Grok's re-check of 8f09561). The buffer starts at the length the answer gives, or
+        // 64 KiB, and doubles up to the cap.
+        let held = Buffer.alloc(Math.min(length > 0 ? length : 65_536, MAX_PROVIDER_ANSWER));
         let size = 0;
         res.on("data", (chunk: Buffer) => {
+          if (settled) return;
+          if (size + chunk.length > MAX_PROVIDER_ANSWER) {
+            held = Buffer.alloc(0);
+            res.destroy();
+            return fail(new Error(tooLarge));
+          }
+          if (size + chunk.length > held.length) {
+            const grown = Buffer.alloc(Math.min(Math.max(held.length * 2, size + chunk.length), MAX_PROVIDER_ANSWER));
+            held.copy(grown, 0, 0, size);
+            held = grown;
+          }
+          chunk.copy(held, size);
           size += chunk.length;
-          if (size <= MAX_PROVIDER_ANSWER) return void chunks.push(chunk);
-          chunks.length = 0;
-          res.destroy();
-          fail(new Error(tooLarge));
         });
         res.on("error", (e) => fail(e));
         res.on("close", () => fail(new Error(`The ${which} Ethereum provider's answer was cut off.`)));
@@ -266,7 +278,7 @@ export function providerFetch(which: "primary" | "secondary", thisMachine: boole
                 }
               }
             }
-            const response = new Response([204, 205, 304].includes(status) ? null : Buffer.concat(chunks), { status, headers: answer });
+            const response = new Response([204, 205, 304].includes(status) ? null : held.subarray(0, size), { status, headers: answer });
             finish();
             resolve(response);
           } catch (e) {
